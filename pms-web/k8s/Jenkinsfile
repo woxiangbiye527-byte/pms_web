@@ -1,0 +1,89 @@
+pipeline {
+  agent {
+    node {
+      label 'nodejs'
+    }
+  }
+
+  environment {
+    REGISTRY_DEV = '192.168.1.122:30042/kubesphere'
+    REGISTRY = '192.168.1.122:30042/prod'
+    DOCKERHUB_NAMESPACE = 'hzai'
+    APP_NAME = 'performance-system-front'
+  }
+
+  stages {
+    stage('checkout scm') {
+      steps {
+        script {
+          env.BUILD_TAG = sh(script: 'git rev-parse --short HEAD ', returnStdout: true).trim()
+        }
+      }
+    }
+    
+    
+    stage('build & push prod') {
+      when {
+        branch 'main'
+      }
+      steps {
+        container('nodejs') {
+          sh 'docker build -f k8s/prod/dockerfile -t $REGISTRY/$DOCKERHUB_NAMESPACE/$APP_NAME:$BUILD_TAG .'
+          withCredentials([usernamePassword(credentialsId: 'docker-harbor', passwordVariable: 'DOCKER_PASSWORD', usernameVariable: 'DOCKER_USERNAME')]) {
+            sh 'echo "$DOCKER_PASSWORD" | docker login $REGISTRY -u "$DOCKER_USERNAME" --password-stdin'
+            sh 'docker push $REGISTRY/$DOCKERHUB_NAMESPACE/$APP_NAME:$BUILD_TAG'
+          }
+        }
+      }
+    }
+
+    stage('deploy to prod') {
+      when {
+        branch 'main'
+      }
+      agent none
+      steps {
+        container('nodejs') {
+          withCredentials([kubeconfigContent(credentialsId: 'kubeconfig', variable: 'KUBECONFIG_CONTENT')]) {
+            sh '''mkdir -p ~/.kube
+echo "$KUBECONFIG_CONTENT" > ~/.kube/config
+envsubst '${REGISTRY} ${DOCKERHUB_NAMESPACE} ${APP_NAME} ${BUILD_TAG}' < k8s/prod/devops.yaml | kubectl apply -f -
+'''
+          }
+        }
+      }
+    }
+
+    stage('build & push dev') {
+      when {
+        branch 'dev'
+      }
+      steps {
+        container('nodejs') {
+          sh 'docker build -f k8s/dev/dockerfile -t $REGISTRY_DEV/$DOCKERHUB_NAMESPACE/$APP_NAME:$BUILD_TAG .'
+          withCredentials([usernamePassword(credentialsId: 'docker-harbor', passwordVariable: 'DOCKER_PASSWORD', usernameVariable: 'DOCKER_USERNAME')]) {
+            sh 'echo "$DOCKER_PASSWORD" | docker login $REGISTRY_DEV -u "$DOCKER_USERNAME" --password-stdin'
+            sh 'docker push $REGISTRY_DEV/$DOCKERHUB_NAMESPACE/$APP_NAME:$BUILD_TAG'
+          }
+        }
+      }
+    }
+
+    stage('deploy to dev') {
+      when {
+        branch 'dev'
+      }
+      agent none
+      steps {
+        container('nodejs') {
+          withCredentials([kubeconfigContent(credentialsId: 'kubeconfig', variable: 'KUBECONFIG_CONTENT')]) {
+            sh '''mkdir -p ~/.kube
+echo "$KUBECONFIG_CONTENT" > ~/.kube/config
+envsubst '${REGISTRY_DEV} ${DOCKERHUB_NAMESPACE} ${APP_NAME} ${BUILD_TAG}' < k8s/dev/devops.yaml | kubectl apply -f -
+'''
+          }
+        }
+      }
+    }
+  }
+} 

@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>绩效规则业务视图</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --line: #d9e2ec;
+      --text: #18212f;
+      --muted: #5c6778;
+      --brand: #2f6df6;
+      --brand-soft: #ebf2ff;
+      --green: #13795b;
+      --green-soft: #e8f7f0;
+      --amber: #9a6700;
+      --amber-soft: #fff4db;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .page {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .hero,
+    .panel,
+    .card,
+    .drawer {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: 0 8px 28px rgba(16, 24, 40, 0.05);
+    }
+
+    .hero {
+      padding: 22px;
+      margin-bottom: 16px;
+      background: radial-gradient(circle at top right, rgba(47, 109, 246, 0.14), transparent 30%), #fff;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.7;
+      max-width: 860px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 16px;
+    }
+
+    .panel {
+      padding: 16px;
+    }
+
+    .panel h2,
+    .card h3 {
+      margin: 0 0 10px;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .nav-list {
+      display: grid;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .nav-btn {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 14px;
+      padding: 12px 14px;
+      text-align: left;
+      cursor: pointer;
+      transition: 0.18s ease;
+    }
+
+    .nav-btn:hover {
+      border-color: #b8caea;
+      background: #f8fbff;
+    }
+
+    .nav-btn.active {
+      border-color: #9fbaf1;
+      background: var(--brand-soft);
+    }
+
+    .nav-btn strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 15px;
+    }
+
+    .content {
+      display: grid;
+      gap: 16px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      padding: 16px;
+    }
+
+    .badge {
+      display: inline-flex;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .field label {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0 12px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .field input:focus,
+    .field select:focus {
+      outline: none;
+      border-color: #8eb0f7;
+      box-shadow: 0 0 0 3px rgba(47, 109, 246, 0.12);
+    }
+
+    .rule-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .rule-table th,
+    .rule-table td {
+      border-bottom: 1px solid var(--line);
+      padding: 12px;
+      font-size: 14px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .rule-table th {
+      background: #f7f9fc;
+    }
+
+    .rule-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .rule-item {
+      display: grid;
+      gap: 14px;
+    }
+
+    .rule-form {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .narrative {
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--amber-soft);
+      color: var(--amber);
+      line-height: 1.8;
+      font-size: 14px;
+      border: 1px solid #f0d393;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--line);
+    }
+
+    .ghost-btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .ghost-btn:hover {
+      background: #f8fbff;
+      border-color: #b8caea;
+    }
+
+    .tech {
+      display: none;
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 14px;
+      background: #f7f9fc;
+      border: 1px solid var(--line);
+      color: #334155;
+      font-size: 13px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+    }
+
+    .drawer {
+      padding: 16px;
+    }
+
+    .footer-note {
+      margin-top: 16px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    @media (max-width: 980px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .summary-grid,
+      .rule-form {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="hero">
+      <h1>绩效规则业务视图</h1>
+      <p>
+        这个页面不展示 GoRules 节点，不要求用户理解公式。这里只保留业务上真正需要看的内容：
+        适用于谁、考核哪些项、各项占比是多少、最后怎么算出绩效分和提成。
+      </p>
+      <div class="toolbar">
+        <span class="pill">当前图谱：销售绩效 + 提成汇总</span>
+        <span class="pill">默认适用：指定组别 + 指定岗位</span>
+        <span class="pill">默认隐藏技术细节</span>
+      </div>
+    </div>
+
+    <div class="layout">
+      <aside class="panel">
+        <h2>规则目录</h2>
+        <div class="small">左边按“业务项目”看规则，不按节点看规则。</div>
+        <div class="nav-list" id="navList"></div>
+
+        <div class="drawer" style="margin-top: 16px;">
+          <h3>整体结论</h3>
+          <div class="small">
+            这张图本质上在做两件事：
+            <br>1. 算绩效分
+            <br>2. 算提成金额
+          </div>
+          <div class="footer-note">
+            用户真正应该修改的，不是公式本身，而是：
+            <br>• 哪些人适用
+            <br>• 各项权重
+            <br>• 达标后给多少
+            <br>• 哪些条件才计算提成
+          </div>
+        </div>
+      </aside>
+
+      <main class="content">
+        <section class="summary-grid">
+          <div class="card">
+            <span class="badge">适用对象</span>
+            <h3>只针对部分人</h3>
+            <div class="small">
+              先按组别筛选，再按岗位筛选。
+              当前图里核心规则主要落在：
+              <br>• 省外一组 / 省外二组
+              <br>• 三级机构负责人
+            </div>
+          </div>
+          <div class="card">
+            <span class="badge">评分项</span>
+            <h3>共 6 类主评分</h3>
+            <div class="small">
+              销售额、毛利、AB 品、X 新工业、组织管理、上级评分。
+              每项都有权重，最后合并成总绩效分。
+            </div>
+          </div>
+          <div class="card">
+            <span class="badge">输出结果</span>
+            <h3>最终给两类结果</h3>
+            <div class="small">
+              <strong>绩效结果：</strong>绩效总分、绩效金额
+              <br><strong>提成结果：</strong>活动提成、超额毛利提成、总提成
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2 id="ruleTitle">销售额评分</h2>
+          <div class="narrative" id="ruleNarrative"></div>
+
+          <div class="card" style="margin-top: 16px;">
+            <h3>业务可改内容</h3>
+            <div class="small">
+              这里不显示变量和代码，只显示业务人员真正会改的参数。
+            </div>
+            <div class="rule-item" id="ruleEditor" style="margin-top: 14px;"></div>
+          </div>
+
+          <div class="card" style="margin-top: 16px;">
+            <h3>当前生效规则</h3>
+            <div class="small">把图谱里的判断表翻成业务表格。</div>
+            <div id="ruleTableWrap"></div>
+          </div>
+
+          <div class="switch-row">
+            <div class="small">
+              默认不展示技术表达式。只有需要和研发对齐时，才打开技术明细。
+            </div>
+            <button class="ghost-btn" id="techToggleBtn" type="button">显示技术明细</button>
+          </div>
+          <div class="tech" id="techBox"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const rawGraph = {
+      scope: {
+        groups: ["省外一组", "省外二组"],
+        posts: ["三级机构负责人"]
+      },
+      items: [
+        {
+          id: "sales",
+          title: "销售额评分",
+          kind: "score",
+          narrative: "按销售额目标完成情况计算这项绩效分。普通岗位最多按 120% 计入，主管岗位最多按 100% 计入。当前图里这项主要用于指定组别下的三级机构负责人。",
+          editableFields: [
+            { label: "适用组别", type: "select", options: ["省外一组", "省外二组"], value: "省外一组 / 省外二组" },
+            { label: "适用岗位", type: "text", value: "三级机构负责人" },
+            { label: "权重", type: "number", value: "0.15" },
+            { label: "达成上限", type: "text", value: "主管 100%，其他 120%" }
+          ],
+          rows: [
+            { group: "省外一组", post: "三级机构负责人", condition: "满足适用岗位", output: "权重 0.15" },
+            { group: "省外二组", post: "三级机构负责人", condition: "满足适用岗位", output: "权重 0.15" }
+          ],
+          tech: "sale_rate = 销售额 / 销售目标；如果是主管，最高按 1 计；否则最高按 1.2 计。"
+        },
+        {
+          id: "gross",
+          title: "毛利评分",
+          kind: "score",
+          narrative: "这项不是只看毛利额完成率，而是把“毛利额完成率”和“毛利率完成情况”各算一半，再合成最终毛利得分。合成结果最高按 100% 计入。",
+          editableFields: [
+            { label: "适用组别", type: "text", value: "省外一组 / 省外二组" },
+            { label: "适用岗位", type: "text", value: "三级机构负责人" },
+            { label: "权重", type: "number", value: "0.35" },
+            { label: "计算口径", type: "text", value: "毛利额 50% + 毛利率 50%" }
+          ],
+          rows: [
+            { group: "省外一组", post: "三级机构负责人", condition: "满足适用岗位", output: "权重 0.35" },
+            { group: "省外二组", post: "三级机构负责人", condition: "满足适用岗位", output: "权重 0.35" }
+          ],
+          tech: "final_gross_rate = min((毛利额完成率 * 0.5) + (毛利率完成情况 * 0.5), 1)"
+        },
+        {
+          id: "ab",
+          title: "AB 品评分",
+          kind: "score",
+          narrative: "把 A、B、XB 三类产品销售额合并，再看总目标完成率。当前图里这项权重固定为 0.1。",
+          editableFields: [
+            { label: "适用组别", type: "text", value: "省外一组 / 省外二组" },
+            { label: "适用岗位", type: "text", value: "三级机构负责人" },
+            { label: "权重", type: "number", value: "0.10" },
+            { label: "达成上限", type: "text", value: "最高按 100%" }
+          ],
+          rows: [
+            { group: "省外一组", post: "三级机构负责人", condition: "满足适用岗位", output: "权重 0.10" },
+            { group: "省外二组", post: "三级机构负责人", condition: "满足适用岗位", output: "权重 0.10" }
+          ],
+          tech: "ab_rate_capped = min((A+B+XB 销售额) / AB 总目标, 1)"
+        },
+        {
+          id: "xIndustry",
+          title: "X 新工业评分",
+          kind: "score",
+          narrative: "看 X 新工业目标达成率，最高按 120% 计入。当前图里主要针对三级机构负责人，权重为 0.1。",
+          editableFields: [
+            { label: "适用组别", type: "text", value: "省外一组 / 省外二组" },
+            { label: "适用岗位", type: "text", value: "三级机构负责人" },
+            { label: "权重", type: "number", value: "0.10" },
+            { label: "达成上限", type: "text", value: "最高按 120%" }
+          ],
+          rows: [
+            { group: "省外一组", post: "三级机构负责人", condition: "满足适用岗位", output: "权重 0.10" },
+            { group: "省外二组", post: "三级机构负责人", condition: "满足适用岗位", output: "权重 0.10" }
+          ],
+          tech: "x_rate_capped = min(X 销售额 / X 目标, 1.2)"
+        },
+        {
+          id: "org",
+          title: "组织管理评分",
+          kind: "score",
+          narrative: "组织管理打分单独作为一项评分。当前图里只对三级机构负责人生效，权重为 0.1，评分最高按 120 分封顶。",
+          editableFields: [
+            { label: "适用岗位", type: "text", value: "三级机构负责人" },
+            { label: "权重", type: "number", value: "0.10" },
+            { label: "评分上限", type: "text", value: "120 分" },
+            { label: "评分来源", type: "text", value: "组织管理打分" }
+          ],
+          rows: [
+            { group: "-", post: "三级机构负责人", condition: "满足适用岗位", output: "权重 0.10" }
+          ],
+          tech: "org_rate_capped = min(组织管理评分, 120)"
+        },
+        {
+          id: "manager",
+          title: "上级评分",
+          kind: "score",
+          narrative: "上级主管评分也是一项单独权重。当前图里权重为 0.2，最高按 120 分封顶。",
+          editableFields: [
+            { label: "适用组别", type: "text", value: "省外一组 / 省外二组" },
+            { label: "适用岗位", type: "text", value: "三级机构负责人" },
+            { label: "权重", type: "number", value: "0.20" },
+            { label: "评分上限", type: "text", value: "120 分" }
+          ],
+          rows: [
+            { group: "省外一组", post: "三级机构负责人", condition: "满足适用岗位", output: "权重 0.20" },
+            { group: "省外二组", post: "三级机构负责人", condition: "满足适用岗位", output: "权重 0.20" }
+          ],
+          tech: "manager_rate_capped = min(上级评分, 120)"
+        },
+        {
+          id: "xCommission",
+          title: "X 新工业提成",
+          kind: "commission",
+          narrative: "这项不只看是否达标，而是按分段提成：未达目标不给，超过目标后分两段算。它比评分项复杂，但业务上只需要关心“达标阈值”和“提成比例”。",
+          editableFields: [
+            { label: "适用岗位", type: "text", value: "三级机构负责人" },
+            { label: "未达标提成", type: "text", value: "0" },
+            { label: "100%~130% 提成率", type: "number", value: "0.005" },
+            { label: "130% 以上提成率", type: "number", value: "0.006" }
+          ],
+          rows: [
+            { group: "-", post: "三级机构负责人", condition: "达成率 <= 100%", output: "不提成" },
+            { group: "-", post: "三级机构负责人", condition: "100% < 达成率 <= 130%", output: "超出部分按 0.5% 提成" },
+            { group: "-", post: "三级机构负责人", condition: "达成率 > 130%", output: "前 30% 按 0.5%，后续部分按 0.6%" }
+          ],
+          tech: "如果 X 达成率 <= 1，则提成为 0；若在 1 到 1.3 之间，则按 0.005；若超过 1.3，则分段累计。"
+        },
+        {
+          id: "excessGross",
+          title: "超额毛利提成",
+          kind: "commission",
+          narrative: "只有毛利完成率超过 100% 时，这项才可能生效。当前图里两个组别的提成比例不同：省外一组 5%，省外二组 8.5%。",
+          editableFields: [
+            { label: "省外一组提成率", type: "number", value: "0.05" },
+            { label: "省外二组提成率", type: "number", value: "0.085" },
+            { label: "触发条件", type: "text", value: "毛利完成率 > 100%" },
+            { label: "计算基础", type: "text", value: "超额毛利基数" }
+          ],
+          rows: [
+            { group: "省外一组", post: "三级机构负责人", condition: "毛利完成率 > 100%", output: "提成率 5%" },
+            { group: "省外二组", post: "三级机构负责人", condition: "毛利完成率 > 100%", output: "提成率 8.5%" }
+          ],
+          tech: "comm_excess_gross = 超额毛利基数 × 提成比例；其中超额毛利基数还会扣减责任利润率和其他提成。"
+        },
+        {
+          id: "summary",
+          title: "最终汇总",
+          kind: "result",
+          narrative: "最后把所有评分项折算成总绩效分，再乘绩效基数得到绩效金额；同时把活动提成、X 提成、超额毛利提成汇总成总提成。",
+          editableFields: [
+            { label: "绩效结果输出", type: "text", value: "绩效总分、绩效金额" },
+            { label: "提成结果输出", type: "text", value: "活动提成、超额毛利提成、总提成" },
+            { label: "绩效金额口径", type: "text", value: "总分 × 1% × 绩效基数" },
+            { label: "总提成口径", type: "text", value: "各项提成合计" }
+          ],
+          rows: [
+            { group: "-", post: "-", condition: "所有评分项与提成项都已算完", output: "输出最终结果" }
+          ],
+          tech: "final_performance_score = 各项 score 相加；performance_amount = final_performance_score × 0.01 × performance_base；total_commission = total_item_comms + comm_excess_gross_eight。"
+        }
+      ]
+    };
+
+    const navList = document.getElementById("navList");
+    const ruleTitle = document.getElementById("ruleTitle");
+    const ruleNarrative = document.getElementById("ruleNarrative");
+    const ruleEditor = document.getElementById("ruleEditor");
+    const ruleTableWrap = document.getElementById("ruleTableWrap");
+    const techBox = document.getElementById("techBox");
+    const techToggleBtn = document.getElementById("techToggleBtn");
+
+    let activeId = rawGraph.items[0].id;
+    let techVisible = false;
+
+    function renderNav() {
+      navList.innerHTML = rawGraph.items.map(item => `
+        <button class="nav-btn ${item.id === activeId ? "active" : ""}" data-id="${item.id}" type="button">
+          <strong>${item.title}</strong>
+          <span class="small">${item.kind === "score" ? "评分项" : item.kind === "commission" ? "提成项" : "结果项"}</span>
+        </button>
+      `).join("");
+
+      navList.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeId = btn.dataset.id;
+          render();
+        });
+      });
+    }
+
+    function renderEditorFields(fields) {
+      return `
+        <div class="rule-form">
+          ${fields.map(field => `
+            <div class="field">
+              <label>${field.label}</label>
+              ${field.type === "select"
+                ? `<select>${field.options.map(option => `<option ${field.value.includes(option) ? "selected" : ""}>${option}</option>`).join("")}</select>`
+                : `<input type="${field.type === "number" ? "number" : "text"}" value="${field.value}" />`
+              }
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function renderRuleTable(rows) {
+      return `
+        <table class="rule-table">
+          <thead>
+            <tr>
+              <th>适用组别</th>
+              <th>适用岗位</th>
+              <th>触发条件</th>
+              <th>生效结果</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(row => `
+              <tr>
+                <td>${row.group}</td>
+                <td>${row.post}</td>
+                <td>${row.condition}</td>
+                <td>${row.output}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function render() {
+      renderNav();
+      const item = rawGraph.items.find(entry => entry.id === activeId);
+      ruleTitle.textContent = item.title;
+      ruleNarrative.textContent = item.narrative;
+      ruleEditor.innerHTML = renderEditorFields(item.editableFields);
+      ruleTableWrap.innerHTML = renderRuleTable(item.rows);
+      techBox.textContent = item.tech;
+      techBox.style.display = techVisible ? "block" : "none";
+      techToggleBtn.textContent = techVisible ? "隐藏技术明细" : "显示技术明细";
+    }
+
+    techToggleBtn.addEventListener("click", () => {
+      techVisible = !techVisible;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

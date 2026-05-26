@@ -1,0 +1,32 @@
+# Root project ignores
+.git
+
+# Workspace/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local env / indexes
+*.local
+.env
+.env.*
+!.env.example
+.codegraph/
+.cursor/
+
+# Frontend app artifacts
+pms-web/node_modules/
+pms-web/dist/
+pms-web/dist-ssr/
+pms-web/.codegraph/
+pms-web/.cursor/
+pms-web/.env
+pms-web/.env.*
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*

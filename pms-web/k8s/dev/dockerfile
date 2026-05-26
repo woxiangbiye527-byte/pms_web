@@ -1,0 +1,49 @@
+# 构建阶段
+FROM node:20-alpine AS builder
+WORKDIR /app
+ENV TZ=Asia/Shanghai
+
+# 设置构建时的API URL环境变量
+ENV NEXT_PUBLIC_API_URL="/api"
+
+# 安装依赖
+COPY package.json pnpm-lock.yaml ./
+# 复制源代码并构建
+COPY . ./
+RUN npm install -g pnpm && \
+    pnpm install --registry=https://registry.npmmirror.com/
+
+# 部署构建阶段强制补装 tailwind 相关构建依赖
+RUN npm install -D tailwindcss postcss autoprefixer --registry=https://registry.npmmirror.com/
+
+RUN pnpm build
+
+# 运行阶段 - 使用 Node.js 而不是 nginx 来运行 NextJS 应用
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=development
+
+# 设置时区
+RUN apk add --no-cache tzdata && \
+    ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
+    echo "Asia/Shanghai" > /etc/timezone
+
+# 设置运行时环境变量
+ENV NEXT_PUBLIC_API_URL="/api"
+
+# 仅复制生产环境所需的文件
+COPY --from=builder /app/next.config.mjs ./
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/package.json ./package.json
+
+# 复制优化后的 .next 目录
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+
+# 暴露端口
+EXPOSE 3000
+
+# 启动 NextJS 服务，确保绑定到所有接口
+ENV HOSTNAME="0.0.0.0"
+ENV PORT=3000
+CMD ["node", "server.js"]

@@ -1,0 +1,388 @@
+{
+    "users": [
+        {
+            "id": "u1",
+            "name": "张三",
+            "role": "DEPT_HEAD",
+            "departmentId": "商业一部",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u1",
+            "salaryBase": 12000
+        },
+        {
+            "id": "u2",
+            "name": "李四",
+            "role": "INNER_ADMIN",
+            "departmentId": "商业业务部",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u2",
+            "salaryBase": 6000
+        },
+        {
+            "id": "u3",
+            "name": "王五",
+            "role": "BILLER",
+            "departmentId": "商业业务部",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u3",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u4",
+            "name": "赵六",
+            "role": "DEPT_HEAD",
+            "departmentId": "省外事业部",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u4",
+            "salaryBase": 15000
+        },
+        {
+            "id": "u5",
+            "name": "肖咏戎",
+            "role": "DEPT_HEAD",
+            "departmentId": "商业业务部",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u5",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u6",
+            "name": "向菱苓",
+            "role": "UNIT_HEAD",
+            "departmentId": "商业一组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u6",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u7",
+            "name": "万冰",
+            "role": "BILLER",
+            "departmentId": "商业一组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u7",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u8",
+            "name": "冯珉",
+            "role": "BILLER",
+            "departmentId": "商业一组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u8",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u9",
+            "name": "杨加稼",
+            "role": "BILLER",
+            "departmentId": "商业一组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u9",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u10",
+            "name": "陈利",
+            "role": "BILLER",
+            "departmentId": "商业一组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u10",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u11",
+            "name": "敬耽",
+            "role": "INNER_ADMIN",
+            "departmentId": "商业一组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u11",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u12",
+            "name": "文翡澜",
+            "role": "UNIT_HEAD",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u12",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u13",
+            "name": "李捍靓",
+            "role": "BILLER",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u13",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u14",
+            "name": "马宏跪",
+            "role": "BILLER",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u14",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u15",
+            "name": "袁跃",
+            "role": "BILLER",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u15",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u16",
+            "name": "徐灯勤",
+            "role": "BILLER",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u16",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u17",
+            "name": "曹涓",
+            "role": "BILLER",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u17",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u18",
+            "name": "胡艳暇",
+            "role": "BILLER",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u18",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u19",
+            "name": "赵向仙",
+            "role": "BILLER",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u19",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u20",
+            "name": "张光优",
+            "role": "BILLER",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u20",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u21",
+            "name": "吴唇夏",
+            "role": "BILLER",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u21",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u22",
+            "name": "王晶语",
+            "role": "BILLER",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u22",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u23",
+            "name": "刘山铃",
+            "role": "BILLER",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u23",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u24",
+            "name": "黄雅林",
+            "role": "INNER_ADMIN",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u24",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u25",
+            "name": "程水浩",
+            "role": "SALES_REP",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u25",
+            "salaryBase": 5000
+        },
+        {
+            "id": "u26",
+            "name": "伏凡浩",
+            "role": "BILLER",
+            "departmentId": "商业二组",
+            "avatarUrl": "https://api.dicebear.com/7.x/avataaars/svg?seed=u26",
+            "salaryBase": 5000
+        }
+    ],
+    "metrics": [
+        {
+            "id": "sales_amt",
+            "name": "销售额",
+            "unit": "元",
+            "sourceType": "L1_SQL",
+            "sql": "SELECT SUM(price * quantity) FROM transactions WHERE billerId = '{userId}'"
+        },
+        {
+            "id": "gross_profit",
+            "name": "毛利额",
+            "unit": "元",
+            "sourceType": "L1_SQL",
+            "sql": "SELECT SUM((price - minPrice) * quantity) FROM transactions WHERE billerId = '{userId}'"
+        },
+        {
+            "id": "score_leadership",
+            "name": "主管能力评分",
+            "unit": "分",
+            "sourceType": "L2_CONFIG"
+        },
+        {
+            "id": "target_sales_amt",
+            "name": "销售目标",
+            "unit": "元",
+            "sourceType": "L2_CONFIG"
+        },
+        {
+            "id": "target_gross_profit",
+            "name": "毛利目标",
+            "unit": "元",
+            "sourceType": "L2_CONFIG"
+        }
+    ],
+    "systemConfigs": [
+        {
+            "id": "c_target_initial_sales",
+            "metricId": "target_sales_amt",
+            "period": "GLOBAL",
+            "value": 0,
+            "type": "target",
+            "status": "approved",
+            "extraParams": {
+                "configName": "销售目标",
+                "unit": "元"
+            }
+        },
+        {
+            "id": "c_target_initial_gp",
+            "metricId": "target_gross_profit",
+            "period": "GLOBAL",
+            "value": 0,
+            "type": "target",
+            "status": "approved",
+            "extraParams": {
+                "configName": "毛利目标",
+                "unit": "元"
+            }
+        },
+        {
+            "id": "s1",
+            "metricId": "score_leadership",
+            "userId": "u1",
+            "period": "2023-10",
+            "value": 85,
+            "max": 100,
+            "type": "score",
+            "status": "approved",
+            "extraParams": {
+                "configName": "10月主管考评"
+            }
+        },
+        {
+            "id": "cp1",
+            "metricId": "comm_rate_a",
+            "period": "2023-10",
+            "value": 0.05,
+            "type": "commission",
+            "productCategory": "A",
+            "status": "approved",
+            "extraParams": {
+                "configName": "A类提成点"
+            }
+        }
+    ],
+    "processes": [
+        {
+            "id": "proc_default",
+            "name": "默认绩效考核流程",
+            "description": "适用于大部分员工的标准月度考核流程。",
+            "steps": [
+                {
+                    "id": "s1",
+                    "name": "目标制定",
+                    "type": "TARGET_SETTING",
+                    "executor": "SELF"
+                },
+                {
+                    "id": "s2",
+                    "name": "直接上级评分",
+                    "type": "EVALUATION",
+                    "executor": "MANAGER"
+                },
+                {
+                    "id": "s3",
+                    "name": "绩效确认",
+                    "type": "CONFIRM",
+                    "executor": "SELF"
+                }
+            ]
+        },
+        {
+            "id": "proc_manager",
+            "name": "管理层年度考核",
+            "description": "需经过HR和总经理双重审批的严格流程。",
+            "steps": [
+                {
+                    "id": "m1",
+                    "name": "自评报告",
+                    "type": "EVALUATION",
+                    "executor": "SELF"
+                },
+                {
+                    "id": "m2",
+                    "name": "HRBP初审",
+                    "type": "HR_REVIEW",
+                    "executor": "INNER_ADMIN"
+                },
+                {
+                    "id": "m3",
+                    "name": "总经理审批",
+                    "type": "APPROVAL",
+                    "executor": "MANAGER"
+                }
+            ]
+        }
+    ],
+    "templates": [
+        {
+            "id": "tpl_001",
+            "name": "部门负责人月度考核模板",
+            "description": "适用于所有部门负责人的标准月度绩效考核，包含销售目标与毛利考核。",
+            "status": "ACTIVE",
+            "updatedAt": "2023-10-25",
+            "linkedProcessId": "proc_default",
+            "targets": [
+                {
+                    "departmentId": "商业业务部",
+                    "role": "DEPT_HEAD"
+                },
+                {
+                    "departmentId": "省外事业部",
+                    "role": "DEPT_HEAD"
+                }
+            ],
+            "kpis": [
+                {
+                    "id": "k1",
+                    "name": "销售绩效考核",
+                    "type": "TARGET",
+                    "entityId": "target_sales_amt",
+                    "weight": 60,
+                    "ruleId": "r_sales_std"
+                },
+                {
+                    "id": "k2",
+                    "name": "毛利绩效考核",
+                    "type": "TARGET",
+                    "entityId": "target_gross_profit",
+                    "weight": 40,
+                    "ruleId": "r_gp_std"
+                }
+            ]
+        }
+    ],
+    "activityDefs": []
+}

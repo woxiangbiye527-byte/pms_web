@@ -1,0 +1,189 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-config-performance-system
+  namespace: data-center-dev
+data:
+  nginx.conf: |
+    server {
+        listen 80;
+        server_name localhost;
+        
+        # 设置客户端请求体最大大小为 210MB（用于图片上传；包含 multipart/form-data 边界等额外开销）
+        # 注意：API 路由仍会对“文件本体”做 200MB 限制校验，210M 仅用于避免不同浏览器封装差异导致的 413
+        client_max_body_size 210M;
+        
+        gzip on;
+        gzip_comp_level 6;
+        gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript;
+
+        # 企业微信 JSSDK 配置接口代理
+        # 前端请求：/api/wechat/jssdk-config?url=...
+        # 转发到 Next.js 自己的 API 路由（app/api/wechat/jssdk-config/route.ts）
+        location /api/wechat/jssdk-config {
+            proxy_pass http://127.0.0.1:3000;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+
+        # 后端 API 路由（其他 /api/ 请求）
+        location /api/ {
+            proxy_pass http://192.168.1.122:50112/api/;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+
+        location /_next/static/ {
+            proxy_pass http://127.0.0.1:3000/_next/static/;
+            expires 365d;
+            add_header Cache-Control "public, immutable, max-age=31536000";
+        }
+
+        location /static/ {
+            proxy_pass http://127.0.0.1:3000/static/;
+            expires 30d;
+            add_header Cache-Control "public, max-age=2592000";
+        }
+
+        location / {
+            proxy_pass http://127.0.0.1:3000;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: kubesphere
+    component: performance-system-front
+    tier: frontend
+  name: performance-system-front
+  namespace: data-center-dev
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+  selector:
+    matchLabels:
+      app: kubesphere
+      component: performance-system-front
+      tier: frontend
+  template:
+    metadata:
+      labels:
+        app: kubesphere
+        component: performance-system-front
+        tier: frontend
+    spec:
+      containers:
+        # Nginx 代理容器
+        - name: nginx
+          image: nginx:1.25-alpine
+          ports:
+            - containerPort: 80
+              protocol: TCP
+          resources:
+            limits:
+              cpu: 100m
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          volumeMounts:
+            - name: nginx-config-performance-system
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        # Next.js 前端容器
+        - name: performance-system-front
+          env:
+            - name: CACHE_IGNORE
+              value: js|html
+            - name: CACHE_PUBLIC_EXPIRATION
+              value: 3d
+            # 设置API基础URL为空，让前端直接使用相对路径通过nginx代理
+            - name: NEXT_PUBLIC_API_URL
+              value: "/api"
+            # Supabase（运行时从 K8s 注入；浏览器端通过 /env.js 读取）
+            - name: NEXT_PUBLIC_SUPABASE_URL
+              value: "http://192.168.1.242:55321"
+            - name: NEXT_PUBLIC_SUPABASE_ANON_KEY
+              value: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0"
+            # 确保Next.js服务绑定到所有网络接口
+            - name: HOSTNAME
+              value: "0.0.0.0"
+            - name: PORT
+              value: "3000"
+            # 企业微信配置
+            - name: WECHAT_CORP_ID
+              value: "wwbc78cc0d9f5b4118"
+            - name: WECHAT_REDIRECT_URL
+              value: "http://signtrack.hezongyy.com/scan"
+            - name: WECHAT_CORP_SECRET
+              value: "UMYp7dQaZWNQnq0fFdHICLjVZ51Z24jvcpdkFnnzMnQ"
+            - name: WECHAT_AGENT_ID
+              value: "1000162"
+          image: $REGISTRY_DEV/$DOCKERHUB_NAMESPACE/$APP_NAME:$BUILD_TAG
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3000
+              protocol: TCP
+          resources:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 200m
+              memory: 256Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+      volumes:
+        - name: nginx-config-sign-track
+          configMap:
+            name: nginx-config-sign-track
+            items:
+              - key: nginx.conf
+                path: default.conf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: kubesphere
+    component: sign-track-frontend
+  name: sign-track-frontend
+  namespace: data-center-dev
+spec:
+  ports:
+    # Nginx 代理端口
+    - name: http-proxy
+      port: 80
+      protocol: TCP
+      targetPort: 80
+      nodePort: 50102
+  selector:
+    app: kubesphere
+    component: sign-track-frontend
+    tier: frontend
+  sessionAffinity: None
+  type: NodePort 
