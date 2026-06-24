@@ -14,9 +14,11 @@ import HomeView from '@/pages/home';
 const SystemConfigView = lazy(() => import('@/pages/system-config').then(m => ({ default: m.SystemConfigView })));
 const CalculationResultView = lazy(() => import('@/pages/result').then(m => ({ default: m.CalculationResultView })));
 const TemplateManagementView = lazy(() => import('@/pages/template').then(m => ({ default: m.TemplateManagementView })));
-const ProcessDesignView = lazy(() => import('@/pages/process-design').then(m => ({ default: m.ProcessDesignView })));
 const RuleEngine2View = lazy(() => import('@/pages/rule-engine').then(m => ({ default: m.RuleEngine2View })));
 const OnlineTestView = lazy(() => import('@/pages/online-test').then(m => ({ default: m.OnlineTestView })));
+const AssessmentItemView = lazy(() => import('@/pages/assessment').then(m => ({ default: m.default })));
+const PerformanceBaseMaintainView = lazy(() => import('@/pages/assessment/PerformanceBaseMaintainView').then(m => ({ default: m.PerformanceBaseMaintainView })));
+const VariableMappingView = lazy(() => import('@/pages/variable-mapping').then(m => ({ default: m.default })));
 const SysPostManagement = lazy(() => import('@/pages/sys-post').then(m => ({ default: m.default })));
 const SysUserManagement = lazy(() => import('@/pages/sys-user').then(m => ({ default: m.default })));
 const SysRoleManagement = lazy(() => import('@/pages/sys-role').then(m => ({ default: m.default })));
@@ -34,11 +36,12 @@ const VIEW_COMPONENT_MAP: Record<string, React.LazyExoticComponent<any> | React.
   layer3_indicator: IndicatorView,
   layer2_config_data: SystemConfigView,
   layer2_config_target: SystemConfigView,
-  layer2_config_score: SystemConfigView,
+  layer2_config_score: AssessmentItemView,
+  performance_base_maintenance: PerformanceBaseMaintainView,
   layer2_config_constant: SystemConfigView,
+  variable_mapping_management: VariableMappingView,
   rule_engine2: RuleEngine2View,
   template_management: TemplateManagementView,
-  process_design: ProcessDesignView,
   layer5_result: CalculationResultView,
   online_test: OnlineTestView,
   sys_user_management: SysUserManagement,
@@ -59,11 +62,12 @@ const componentPreloadMap: Record<string, () => Promise<void>> = {
   layer3_indicator: () => Promise.resolve(),
   layer2_config_data: () => import('@/pages/system-config').then(() => {}),
   layer2_config_target: () => import('@/pages/system-config').then(() => {}),
-  layer2_config_score: () => import('@/pages/system-config').then(() => {}),
+  layer2_config_score: () => import('@/pages/assessment').then(() => {}),
+  performance_base_maintenance: () => import('@/pages/assessment/PerformanceBaseMaintainView').then(() => {}),
   layer2_config_constant: () => import('@/pages/system-config').then(() => {}),
+  variable_mapping_management: () => import('@/pages/variable-mapping').then(() => {}),
   rule_engine2: () => import('@/pages/rule-engine').then(() => {}),
   template_management: () => import('@/pages/template').then(() => {}),
-  process_design: () => import('@/pages/process-design').then(() => {}),
   layer5_result: () => import('@/pages/result').then(() => {}),
   online_test: () => import('@/pages/online-test').then(() => {}),
   sys_user_management: () => import('@/pages/sys-user').then(() => {}),
@@ -284,8 +288,6 @@ const AppShell: React.FC = () => {
       case 'layer2_config_data':
       case 'layer2_config_target':
         return <SystemConfigView subTab="target" />;
-      case 'layer2_config_score':
-        return <SystemConfigView subTab="score" />;
       case 'layer2_config_constant':
         return <SystemConfigView subTab="constant" />;
       case 'template_management':

@@ -5,7 +5,6 @@ export type PermissionCode =
   | 'indicator:view'
   | 'config:view'
   | 'rule:view'
-  | 'process:view'
   | 'template:view'
   | 'result:view'
   | 'result:confirm'
@@ -33,8 +32,9 @@ export const VIEW_PERMISSION_MAP: Record<string, PermissionCode> = {
   layer2_config_data: 'config:view',
   layer2_config_target: 'config:view',
   layer2_config_score: 'config:view',
+  performance_base_maintenance: 'config:view',
+  variable_mapping_management: 'system:view',
   rule_engine2: 'rule:view',
-  process_design: 'process:view',
   template_management: 'template:view',
   layer5_result: 'result:view',
   online_test: 'result:view',
@@ -56,7 +56,6 @@ const ADMIN_PERMISSIONS: PermissionCode[] = [
   'indicator:view',
   'config:view',
   'rule:view',
-  'process:view',
   'template:view',
   'result:view',
   'result:confirm',
@@ -69,7 +68,6 @@ const MANAGER_PERMISSIONS: PermissionCode[] = [
   'indicator:view',
   'config:view',
   'rule:view',
-  'process:view',
   'template:view',
   'result:view',
   'result:confirm',
@@ -81,7 +79,6 @@ const STAFF_PERMISSIONS: PermissionCode[] = [
   'indicator:view',
   'config:view',
   'rule:view',
-  'process:view',
   'template:view',
   'result:view',
 ];

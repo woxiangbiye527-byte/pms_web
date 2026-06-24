@@ -17,9 +17,10 @@ export const MENU_NAME_TO_VIEW: Record<string, string> = {
   'DataConfig': 'layer2_config_data',
   'TargetConfig': 'layer2_config_data',
   'ScoringView': 'layer2_config_score',
+  'PerformanceBaseMaintain': 'performance_base_maintenance',
+  'VariableMapping': 'variable_mapping_management',
   'SalesProductConfig': 'layer2_config_data',
   'RuleEngine': 'rule_engine2',
-  'ProcessDesign': 'process_design',
   'Template': 'template_management',
   'Result': 'layer5_result',
   // 系统管理模块

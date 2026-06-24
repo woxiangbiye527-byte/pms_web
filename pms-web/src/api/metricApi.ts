@@ -68,19 +68,6 @@ export interface CreateMetricRequest {
   target_users?: string[]
 }
 
-export interface CreateQualitativeMetricItem {
-  name: string
-  variable_name: string
-  start_month: string
-  end_month: string
-  description?: string
-  total_score: number
-  unit?: string
-  department?: string
-  category?: string
-  status?: string
-}
-
 export interface UpdateMetricRequest {
   name?: string
   variable_name?: string
@@ -218,32 +205,6 @@ export const createMetric = async (data: CreateMetricRequest): Promise<AxiosResp
   }>>('/metrics', data)
 }
 
-export const createQualitativeMetricsBatch = async (
-  items: CreateQualitativeMetricItem[],
-): Promise<Array<AxiosResponse<ApiResponse<{ metric: Metric; sync_status: string; message: string }>>>> => {
-  return Promise.all(
-    items.map(item => {
-      const [startYear, startMonth] = item.start_month.split('-').map(Number)
-      return createMetric({
-        name: item.name,
-        variable_name: item.variable_name,
-        year: startYear,
-        month: startMonth,
-        unit: item.unit || '定性',
-        department: item.department,
-        category: item.category,
-        type: 'SOURCE_DATA',
-        sql_query: `QUALITATIVE:${JSON.stringify({
-          totalScore: item.total_score,
-          startMonth: item.start_month,
-          endMonth: item.end_month,
-          description: item.description || '',
-        })}`,
-        status: item.status || 'ACTIVE',
-      })
-    }),
-  )
-}
 
 /**
  * 更新指标

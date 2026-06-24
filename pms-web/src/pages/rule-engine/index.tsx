@@ -661,7 +661,7 @@ export const RuleEngine2View: React.FC = () => {
                 id: activeJdmNode.id,
                 name: activeJdmNode.name || activeJdmNode.id,
                 type: activeJdmNode.type,
-                summary: `????????${inputs || '?'}?????${outputs || '?'}??????${ruleCount}`,
+                summary: `决策节点，输入：${inputs || '无'}，输出：${outputs || '无'}，规则数：${ruleCount}`,
             };
         }
 
@@ -983,7 +983,7 @@ export const RuleEngine2View: React.FC = () => {
     // Export current graph as GoRules compatible JSON
     const handleExportGraph = () => {
         if (!activeGraph) {
-            alert('???????????');
+            alert('请先选择一个规则图');
             return;
         }
 
@@ -1443,7 +1443,7 @@ export const RuleEngine2View: React.FC = () => {
                     parsedRequestParams = JSON.parse(requestInput);
                 } catch (e) {
                     console.error('requestInput JSON 瑙ｆ瀽澶辫触:', e);
-                    message.warning('Request JSON ?????????????');
+                    message.warning('Request JSON 格式不正确，请检查后重试');
                 }
             }
 
@@ -1526,9 +1526,9 @@ export const RuleEngine2View: React.FC = () => {
     // 鍒犻櫎鍥捐氨
     const handleDeleteGraph = async (id: string, name: string) => {
         showConfirm({
-            title: '?????',
-            message: `????????"${name}"??????????`,
-            confirmText: '??',
+            title: '删除确认',
+            message: `确定要删除规则图“${name}”吗？此操作不可恢复`,
+            confirmText: '确定',
             onConfirm: async () => {
                 try {
                     const response = await deleteRuleGraph(id);
@@ -2433,7 +2433,7 @@ export const RuleEngine2View: React.FC = () => {
                                             onClick={() => {
                                                 const currentValue = requestEditorRef.current?.getValue() || requestInput;
                                                 navigator.clipboard.writeText(currentValue);
-                                                message.success('???????');
+                                                message.success('已复制到剪贴板');
                                             }}
                                             className="text-xs text-gray-500 hover:text-[#4E47DD] hover:bg-[#F0EEFA] rounded-md h-6 leading-none"
                                         >

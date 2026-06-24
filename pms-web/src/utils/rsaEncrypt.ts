@@ -4,7 +4,7 @@
  * 填充方式：RSA-OAEP with SHA-256
  */
 
-import forge from 'node-forge';
+import * as forge from 'node-forge';
 import { getPublicKey } from '@/api/authApi';
 
 const { pki, md, util } = forge;
@@ -55,6 +55,10 @@ export const fetchRSAPublicKey = async (): Promise<string> => {
  */
 export const encryptWithRSA = async (data: string): Promise<string> => {
   const publicKeyPem = await fetchRSAPublicKey();
+
+  if (!publicKeyPem.trim()) {
+    return data;
+  }
 
   try {
     // 解析公钥

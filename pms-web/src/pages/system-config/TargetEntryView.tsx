@@ -376,12 +376,12 @@ export const TargetEntryView: React.FC<TargetEntryViewProps> = ({
 
   const handleBatchSave = (status: FillStatus) => {
     if (!executionGuard.allowed) {
-      message.warning(executionGuard.reason || '???????????');
+      message.warning(executionGuard.reason || '当前状态不允许执行此操作');
       return;
     }
     const selected = filteredStaff.filter(item => selectedRowKeys.includes(item.id));
     if (selected.length === 0) {
-      message.info('??????');
+      message.info('请先选择员工');
       return;
     }
 
@@ -409,30 +409,30 @@ export const TargetEntryView: React.FC<TargetEntryViewProps> = ({
         setProcessInstances(prev => upsertTaskStatuses(prev, taskIds, status === 'filled' ? 'SUBMITTED' : 'IN_PROGRESS'));
       }
     }
-    message.success(status === 'filled' ? `??? ${updated} ?` : `??? ${updated} ?`);
+    message.success(status === 'filled' ? `已保存 ${updated} 条` : `已更新 ${updated} 条`);
   };
 
   const handleBatchClear = () => {
     if (!executionGuard.allowed) {
-      message.warning(executionGuard.reason || '???????????');
+      message.warning(executionGuard.reason || '当前状态不允许执行此操作');
       return;
     }
     const selected = filteredStaff.filter(item => selectedRowKeys.includes(item.id));
     if (selected.length === 0) {
-      message.info('??????');
+      message.info('请先选择员工');
       return;
     }
     selected.forEach(staff => clearEntry(staff.id));
-    message.success(`??? ${selected.length} ??????`);
+    message.success(`已清除 ${selected.length} 条数据`);
   };
 
   const handleBatchImport = (rows: Record<string, string>[]) => {
     if (!executionGuard.allowed) {
-      message.warning(executionGuard.reason || '???????????');
+      message.warning(executionGuard.reason || '当前状态不允许执行此操作');
       return;
     }
     if (!selectedTarget) {
-      message.warning('????????');
+      message.warning('请先选择目标');
       return;
     }
 
@@ -462,7 +462,7 @@ export const TargetEntryView: React.FC<TargetEntryViewProps> = ({
     if (taskIds.length > 0) {
       setProcessInstances(prev => upsertTaskStatuses(prev, taskIds, 'SUBMITTED'));
     }
-    message.success(`?????${successCount} ???? ${skippedCount} ?`);
+    message.success(`导入成功 ${successCount} 条，跳过 ${skippedCount} 条`);
   };
 
   const columns: ColumnsType<FillStaff> = [

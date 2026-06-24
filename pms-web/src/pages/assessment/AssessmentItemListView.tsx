@@ -1,196 +1,232 @@
-import React, { useState, useMemo } from 'react';
-import { Briefcase, User, Trash2, List, Percent, X, Building2, CheckCircle2, AlertTriangle } from 'lucide-react';
-import { useAppContext } from '@/store/appStore';
-import { ConfirmDialog, useConfirmDialog } from '@/components/modal/ConfirmDialog';
+import React from 'react';
+import { Input, InputNumber, Table, Tag, Tooltip } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import type {
+  FunctionalAssessmentAdjustment,
+  FunctionalAssessmentRow,
+  FunctionalDataStatus,
+  FunctionalProcessStatus,
+} from '@/types/functionalAssessment';
 
-export const AssessmentItemListView: React.FC = () => {
-    const { systemConfigs, setSystemConfigs, users } = useAppContext();
-    const { showConfirm, dialogProps } = useConfirmDialog();
-    const [filterType, setFilterType] = useState<'ALL' | 'ROLE' | 'USER'>('ALL');
+const PERFORMANCE_BASE_VARIABLE_KEY = 'functional_performance_base';
 
-    // 1. Get all assessment rules from config
-    const assessmentRules = useMemo(() => {
-        return systemConfigs.filter(c => c.type === 'assessment_rule');
-    }, [systemConfigs]);
+export type PmsAssessmentField =
+  | 'performanceBase'
+  | 'attendanceDays'
+  | 'latePenaltyAmount'
+  | 'missedPunchPenaltyAmount'
+  | 'remark';
 
-    // 2. Group by Target (Role + Department OR User)
-    const groupedRules = useMemo(() => {
-        const groups: Record<string, typeof assessmentRules> = {};
+interface AssessmentItemListViewProps {
+  rows: FunctionalAssessmentRow[];
+  loading?: boolean;
+  visiblePmsFields: PmsAssessmentField[];
+  onChange: (rowId: string, patch: Partial<FunctionalAssessmentAdjustment>) => void;
+}
 
-        assessmentRules.forEach(rule => {
-            let key = '';
-            if (rule.role) {
-                // For Roles, include Department to separate different dept configs
-                const dept = rule.extraParams?.departmentId || 'GLOBAL';
-                key = `ROLE|${rule.role}|${dept}`;
-            } else {
-                key = `USER|${rule.userId}`;
-            }
-
-            if (!groups[key]) groups[key] = [];
-            groups[key].push(rule);
-        });
-
-        return groups;
-    }, [assessmentRules]);
-
-    const groupKeys = Object.keys(groupedRules).filter(key => {
-        if (filterType === 'ALL') return true;
-        if (filterType === 'ROLE') return key.startsWith('ROLE|');
-        if (filterType === 'USER') return key.startsWith('USER|');
-        return true;
-    });
-
-    const handleDeleteGroup = (e: React.MouseEvent, groupKey: string, groupName: string) => {
-        e.preventDefault();
-        e.stopPropagation();
-
-        const parts = groupKey.split('|');
-        const type = parts[0];
-        const id = parts[1];
-        const dept = parts[2];
-
-        showConfirm({
-            title: '删除配置组',
-            message: `确定要删除"${groupName}"的考核配置吗？此操作不可撤销。`,
-            confirmText: '删除',
-            onConfirm: () => {
-                setSystemConfigs(prev => prev.filter(c => {
-                    if (c.type !== 'assessment_rule') return true;
-
-                    if (type === 'ROLE') {
-                        const cDept = c.extraParams?.departmentId || 'GLOBAL';
-                        // Remove if Role matches AND Department matches
-                        return !(c.role === id && cDept === dept);
-                    } else {
-                        return c.userId !== id;
-                    }
-                }));
-            },
-        });
-    };
-
-    return (
-        <div className="space-y-6 pb-20 animate-fade-in">
-            {/* Header */}
-            <div className="flex justify-between items-center bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-                <div>
-                    <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-                        <List className="w-6 h-6 text-indigo-600" /> 考核项列表
-                    </h2>
-                    <p className="text-sm text-gray-500 mt-1">
-                        查看已保存的所有岗位或个人的考核配置详情。
-                    </p>
-                </div>
-
-                <div className="flex bg-gray-100 p-1 rounded-lg">
-                    <button
-                        onClick={() => setFilterType('ALL')}
-                        className={`px-4 py-2 text-xs font-bold rounded-md transition ${filterType === 'ALL' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-                    >
-                        全部
-                    </button>
-                    <button
-                        onClick={() => setFilterType('ROLE')}
-                        className={`px-4 py-2 text-xs font-bold rounded-md transition ${filterType === 'ROLE' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-                    >
-                        仅岗位
-                    </button>
-                    <button
-                        onClick={() => setFilterType('USER')}
-                        className={`px-4 py-2 text-xs font-bold rounded-md transition ${filterType === 'USER' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-                    >
-                        仅个人
-                    </button>
-                </div>
-            </div>
-
-            {/* List */}
-            {groupKeys.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {groupKeys.map(key => {
-                        const parts = key.split('|');
-                        const type = parts[0];
-                        const id = parts[1];
-                        const deptKey = parts[2];
-                        const rules = groupedRules[key];
-
-                        const isRole = type === 'ROLE';
-
-                        // Display Info
-                        const name = isRole ? id : (users.find(u => u.id === id)?.name || id);
-                        let subInfo = '';
-
-                        if (isRole) {
-                            subInfo = deptKey === 'GLOBAL' ? '部门通用' : deptKey;
-                        } else {
-                            subInfo = users.find(u => u.id === id)?.departmentId || '未知部门';
-                        }
-
-                        // Calculate Weight
-                        const totalWeight = rules.reduce((sum, r) => (r.extraParams?.calcType === 'WEIGHT' || !r.extraParams?.calcType) ? sum + r.value : sum, 0);
-                        const isWeightValid = totalWeight === 100;
-
-                        return (
-                            <div key={key} className="bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col group relative">
-                                <div className={`p-4 border-b border-gray-100 flex justify-between items-start ${isRole ? 'bg-purple-50/50' : 'bg-blue-50/50'}`}>
-                                    <div className="flex items-center gap-3">
-                                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-lg font-bold ${isRole ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
-                                            {isRole ? <Briefcase className="w-5 h-5" /> : (name.charAt(0) || <User className="w-5 h-5" />)}
-                                        </div>
-                                        <div>
-                                            <h3 className="font-bold text-gray-900">{name}</h3>
-                                            <div className="flex items-center gap-1 text-xs text-gray-500">
-                                                {isRole && <Building2 className="w-3 h-3" />}
-                                                {subInfo}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={(e) => handleDeleteGroup(e, key, name)}
-                                        className="text-gray-300 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition z-50 bg-white border border-gray-200 shadow-sm absolute top-4 right-4"
-                                    >
-                                        <Trash2 className="w-4 h-4 pointer-events-none" />
-                                    </button>
-                                </div>
-
-                                <div className="p-4 flex-1">
-                                    <div className="space-y-3">
-                                        {rules.map(rule => {
-                                            const displayName = rule.extraParams?.itemName || '未命名项目';
-                                            const calcType = rule.extraParams?.calcType || 'WEIGHT';
-                                            return (
-                                                <div key={rule.id} className="flex justify-between items-center text-sm">
-                                                    <span className="text-gray-700 truncate max-w-[180px]" title={displayName}>{displayName}</span>
-                                                    <span className={`font-mono font-bold px-2 py-0.5 rounded text-xs ${calcType === 'WEIGHT' ? 'bg-indigo-50 text-indigo-700' : 'bg-orange-50 text-orange-700'}`}>
-                                                        {rule.value}%
-                                                    </span>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-
-                                <div className={`p-3 border-t text-xs flex justify-between items-center ${isWeightValid ? 'bg-green-50 border-green-100 text-green-700' : 'bg-amber-50 border-amber-100 text-amber-700'}`}>
-                                    <span>共 {rules.length} 项考核</span>
-                                    <span className="flex items-center gap-1 font-bold">
-                                        {isWeightValid ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
-                                        总权重: {totalWeight}% {totalWeight !== 100 && '(须=100%)'}
-                                    </span>
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-            ) : (
-                <div className="flex flex-col items-center justify-center h-64 bg-white rounded-xl border-2 border-dashed border-gray-200 text-gray-400">
-                    <List className="w-12 h-12 text-gray-200 mb-3" />
-                    <p className="text-sm font-medium">暂无已保存的考核项</p>
-                    <p className="text-xs text-gray-400 mt-1">请前往"考核项设置"进行配置并保存。</p>
-                </div>
-            )}
-        </div>
-        <ConfirmDialog {...dialogProps} />
-    );
+const processStatusMeta: Record<FunctionalProcessStatus, { label: string; color: string }> = {
+  COMPLETED: { label: '已完成', color: 'green' },
+  APPROVING: { label: '审批中', color: 'blue' },
+  RETURNED: { label: '已退回', color: 'orange' },
+  REVOKED: { label: '已撤销', color: 'red' },
 };
+
+const dataStatusMeta: Record<FunctionalDataStatus, { label: string; color: string }> = {
+  NORMAL: { label: '正常', color: 'green' },
+  PERSON_UNMATCHED: { label: '人员未匹配', color: 'red' },
+  MISSING_BASE: { label: '缺少基数', color: 'orange' },
+  PROCESS_UNFINISHED: { label: '流程未完成', color: 'blue' },
+  VETO: { label: '一票否决', color: 'red' },
+};
+
+const moneyText = (value?: number | null) =>
+  value === null || value === undefined
+    ? '-'
+    : value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const scoreText = (value: number) => Number(value || 0).toFixed(2);
+
+export const AssessmentItemListView: React.FC<AssessmentItemListViewProps> = ({
+  rows,
+  loading,
+  visiblePmsFields,
+  onChange,
+}) => {
+  const pmsColumnMap: Record<PmsAssessmentField, ColumnsType<FunctionalAssessmentRow>[number]> = {
+    performanceBase: {
+      title: (
+        <div>
+          <div>绩效基数</div>
+          <code className="text-[11px] font-normal text-indigo-600">变量：{PERFORMANCE_BASE_VARIABLE_KEY}</code>
+        </div>
+      ),
+      dataIndex: 'performanceBase',
+      width: 120,
+      align: 'right',
+      render: (value: number | undefined, row) =>
+        value ? (
+          <span className="font-semibold text-gray-900">{moneyText(value)}</span>
+        ) : (
+          <Tooltip title={`未找到 ${row.period} 生效且启用的人员基数`}>
+            <Tag color="orange">缺少基数</Tag>
+          </Tooltip>
+        ),
+    },
+    attendanceDays: {
+      title: '出勤天数',
+      dataIndex: 'attendanceDays',
+      width: 120,
+      render: (value: number, row) => (
+        <InputNumber
+          min={0}
+          max={31}
+          step={0.5}
+          precision={1}
+          value={value}
+          onChange={next => onChange(row.id, { attendanceDays: Number(next ?? 0) })}
+          className="w-full"
+        />
+      ),
+    },
+    latePenaltyAmount: {
+      title: '迟到扣款',
+      dataIndex: 'latePenaltyAmount',
+      width: 120,
+      render: (value: number, row) => (
+        <InputNumber
+          min={0}
+          step={100}
+          precision={2}
+          value={value}
+          onChange={next => onChange(row.id, { latePenaltyAmount: Number(next ?? 0) })}
+          className="w-full"
+        />
+      ),
+    },
+    missedPunchPenaltyAmount: {
+      title: '漏卡扣款',
+      dataIndex: 'missedPunchPenaltyAmount',
+      width: 120,
+      render: (value: number, row) => (
+        <InputNumber
+          min={0}
+          step={100}
+          precision={2}
+          value={value}
+          onChange={next => onChange(row.id, { missedPunchPenaltyAmount: Number(next ?? 0) })}
+          className="w-full"
+        />
+      ),
+    },
+    remark: {
+      title: '调整原因/备注',
+      dataIndex: 'remark',
+      width: 220,
+      render: (value: string, row) => (
+        <Input
+          value={value}
+          placeholder="填写调整原因"
+          onChange={event => onChange(row.id, { remark: event.target.value })}
+        />
+      ),
+    },
+  };
+
+  const pmsColumns = visiblePmsFields.map(field => pmsColumnMap[field]).filter(Boolean);
+
+  const columns: ColumnsType<FunctionalAssessmentRow> = [
+    {
+      title: 'OA 原始评分字段',
+      children: [
+        { title: '考核年月', dataIndex: 'period', width: 96, fixed: 'left' },
+        {
+          title: '被考核人',
+          dataIndex: 'employeeName',
+          width: 110,
+          fixed: 'left',
+          render: (value: string, row) => (
+            <div>
+              <div className="font-semibold text-gray-900">{value}</div>
+              {!row.personMatched && <div className="text-xs text-red-500">PMS 未匹配</div>}
+            </div>
+          ),
+        },
+        {
+          title: '工号/OA用户ID',
+          width: 150,
+          render: (_, row) => (
+            <div className="text-xs leading-5">
+              <div className="font-mono text-gray-800">{row.employeeNo}</div>
+              <div className="font-mono text-gray-400">{row.oaUserId}</div>
+            </div>
+          ),
+        },
+        { title: '部门', dataIndex: 'department', width: 120 },
+        { title: '岗位', dataIndex: 'position', width: 120 },
+        {
+          title: 'OA流程编号',
+          dataIndex: 'oaProcessNo',
+          width: 180,
+          render: (value: string) => <span className="font-mono text-xs">{value}</span>,
+        },
+        {
+          title: '流程状态',
+          dataIndex: 'processStatus',
+          width: 100,
+          render: (value: FunctionalProcessStatus) => {
+            const meta = processStatusMeta[value];
+            return <Tag color={meta.color}>{meta.label}</Tag>;
+          },
+        },
+        { title: '审批完成时间', dataIndex: 'approvedAt', width: 150, render: value => value || '-' },
+        { title: '最终考核得分', dataIndex: 'finalScore', width: 110, align: 'right', render: scoreText },
+        { title: '考核得分小计', dataIndex: 'subtotalScore', width: 110, align: 'right', render: scoreText },
+        { title: '动态指标得分', dataIndex: 'dynamicScore', width: 110, align: 'right', render: scoreText },
+        { title: '主管评分', dataIndex: 'managerScore', width: 100, align: 'right', render: scoreText },
+        { title: '加分项', dataIndex: 'bonusScore', width: 90, align: 'right', render: scoreText },
+        { title: '减分项', dataIndex: 'deductionScore', width: 90, align: 'right', render: scoreText },
+        { title: '互评分', dataIndex: 'peerScore', width: 90, align: 'right', render: scoreText },
+        {
+          title: '一票否决结果',
+          dataIndex: 'vetoResult',
+          width: 120,
+          render: value => (value === 'VETOED' ? <Tag color="red">一票否决</Tag> : <Tag>无</Tag>),
+        },
+        { title: '导入时间', dataIndex: 'syncedAt', width: 150 },
+        {
+          title: '数据状态',
+          dataIndex: 'dataStatus',
+          width: 120,
+          render: (value: FunctionalDataStatus) => {
+            const meta = dataStatusMeta[value];
+            return <Tag color={meta.color}>{meta.label}</Tag>;
+          },
+        },
+      ],
+    },
+    ...(pmsColumns.length
+      ? [
+          {
+            title: 'PMS 核算字段',
+            children: pmsColumns,
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <Table
+      rowKey="id"
+      loading={loading}
+      columns={columns}
+      dataSource={rows}
+      bordered
+      size="middle"
+      scroll={{ x: pmsColumns.length ? 2500 : 2100 }}
+      pagination={{ pageSize: 10, showSizeChanger: false }}
+      rowClassName={row => (row.dataStatus === 'NORMAL' ? '' : 'bg-amber-50/40')}
+    />
+  );
+};
+
+export default AssessmentItemListView;

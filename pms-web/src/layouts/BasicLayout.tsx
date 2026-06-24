@@ -19,7 +19,6 @@ import {
   Settings2,
   Shield,
   Users,
-  Workflow,
 } from 'lucide-react';
 import { Tooltip } from 'antd';
 import { useAppContext } from '@/store/appStore';
@@ -48,12 +47,11 @@ type NavGroup = {
 };
 
 const STANDALONE_ITEMS: NavItem[] = [
-  { view: 'home', label: '工作台', icon: Home },
-  { view: 'layer3_indicator', label: '指标定义', icon: BarChart3 },
+  { view: 'home', label: '首页', icon: Home },
+  { view: 'layer3_indicator', label: '指标管理', icon: BarChart3 },
   { view: 'rule_engine2', label: '规则引擎', icon: Cpu },
-  { view: 'process_design', label: '流程设计', icon: Workflow },
-  { view: 'template_management', label: '绩效模板', icon: LayoutTemplate },
-  { view: 'layer5_result', label: '结果展示', icon: PieChart },
+  { view: 'template_management', label: '模板管理', icon: LayoutTemplate },
+  { view: 'layer5_result', label: '结果查看', icon: PieChart },
 ];
 
 const GROUPS: NavGroup[] = [
@@ -63,7 +61,8 @@ const GROUPS: NavGroup[] = [
     icon: Settings,
     items: [
       { view: 'layer2_config_data', label: '数据配置', icon: Settings },
-      { view: 'layer2_config_score', label: '评分申请', icon: ClipboardCheck },
+      { view: 'layer2_config_score', label: '评分配置', icon: ClipboardCheck },
+      { view: 'performance_base_maintenance', label: '绩效基础维护', icon: Settings },
     ],
   },
   {
@@ -71,17 +70,18 @@ const GROUPS: NavGroup[] = [
     label: '系统管理',
     icon: Settings2,
     items: [
-      { view: 'layer2_config_constant', label: 'AI 设置', icon: Settings2 },
+      { view: 'layer2_config_constant', label: 'AI 配置', icon: Settings2 },
+      { view: 'variable_mapping_management', label: '变量映射表', icon: BookOpen },
       { view: 'sys_user_management', label: '用户管理', icon: Users },
       { view: 'sys_role_management', label: '角色管理', icon: Shield },
       { view: 'sys_menu_management', label: '菜单管理', icon: MenuIcon },
       { view: 'sys_dept_management', label: '部门管理', icon: Building2 },
       { view: 'sys_post_management', label: '岗位管理', icon: Briefcase },
       { view: 'dict_management', label: '字典管理', icon: BookOpen },
-      { view: 'sys_config_management', label: '系统参数', icon: Settings2 },
+      { view: 'sys_config_management', label: '参数设置', icon: Settings2 },
       { view: 'sys_oper_log_management', label: '操作日志', icon: Activity },
       { view: 'sys_login_log_management', label: '登录日志', icon: Key },
-      { view: 'staff_maintenance', label: '组织架构', icon: Users },
+      { view: 'staff_maintenance', label: '员工维护', icon: Users },
     ],
   },
 ];

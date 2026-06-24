@@ -1,4 +1,4 @@
-import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+﻿import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 
 type AnyRecord = Record<string, any>
 
@@ -106,7 +106,7 @@ const normalizeTarget = (body: AnyRecord, existing: AnyRecord = {}) => ({
   ...body,
   id: existing.id ?? body.id,
   name: body.name ?? existing.name ?? '',
-  unit: body.unit ?? existing.unit ?? '元',
+  unit: body.unit ?? existing.unit ?? 'Ԫ',
   variable_key: body.variable_key ?? body.variableKey ?? existing.variable_key ?? '',
   department: body.department ?? existing.department ?? '',
   period_start: compactMonth(body.period_start ?? body.period ?? existing.period_start),
@@ -172,6 +172,75 @@ const menu = (
   visible: '1', isFrame: '0', createBy: 1, updateBy: 1, createdAt: now(), updatedAt: now(), deletedAt: null,
 })
 
+const createFunctionalEmployeeRuleGraph = () => ({
+  id: 'graph_functional_employee',
+  name: '普通员工职能规则',
+  description: '职能评分接入演示，引用变量映射表中的绩效基数、最终得分、迟到扣款和漏卡扣款。',
+  tags: ['职能评分', 'demo'],
+  department: '人力资源部',
+  status: 1,
+  author: 'mock',
+  createdAt: now(),
+  updatedAt: now(),
+  requestParams: {
+    functional_performance_base: 8200,
+    functional_final_score: 92,
+    attendance_days: 22,
+    late_penalty_amount: 0,
+    missed_punch_penalty_amount: 0,
+  },
+  graphData: {
+    contentType: 'application/vnd.gorules.decision',
+    nodes: [
+      {
+        id: 'request',
+        type: 'inputNode',
+        name: 'request',
+        position: { x: 80, y: 180 },
+        content: {
+          schema: JSON.stringify(
+            {
+              type: 'object',
+              properties: {
+                functional_performance_base: { type: 'number', title: '职能绩效基数' },
+                functional_final_score: { type: 'number', title: '职能最终考核得分' },
+                attendance_days: { type: 'number', title: '出勤天数' },
+                late_penalty_amount: { type: 'number', title: '迟到扣款' },
+                missed_punch_penalty_amount: { type: 'number', title: '漏卡扣款' },
+              },
+            },
+            null,
+            2,
+          ),
+        },
+      },
+      {
+        id: 'functional_employee_rule',
+        type: 'expressionNode',
+        name: '普通员工职能规则',
+        position: { x: 430, y: 180 },
+        content: {
+          description: 'functional_performance_amount = functional_performance_base * functional_final_score / 100 - late_penalty_amount - missed_punch_penalty_amount',
+          expressions: [
+            {
+              key: 'functional_performance_amount',
+              label: '职能绩效金额',
+              value: 'functional_performance_base * functional_final_score / 100 - late_penalty_amount - missed_punch_penalty_amount',
+            },
+          ],
+        },
+      },
+    ],
+    edges: [
+      {
+        id: 'edge_request_functional_employee_rule',
+        sourceId: 'request',
+        targetId: 'functional_employee_rule',
+      },
+    ],
+  },
+})
+
 const defaultState = () => ({
   users: [
     { userId: 1, username: 'admin', nickName: '系统管理员', phone: '13800000000', email: 'admin@example.com', sex: '0', avatar: '', status: '2', roleId: 1, deptId: 1, postId: 1, remark: '', createBy: 1, updateBy: 1, createdAt: now(), updatedAt: now(), deletedAt: null, deptIds: [1], postIds: [1], roleIds: [1] },
@@ -195,10 +264,10 @@ const defaultState = () => ({
     menu(2, 'Indicator', '指标定义', 0, 2, 'BarChart3', 'C'),
     menu(10, 'ConfigManagement', '配置管理', 0, 10, 'Settings', 'M'),
     menu(11, 'DataConfig', '数据配置', 10, 1, 'Database', 'C'),
-    menu(12, 'ScoringView', '评分申请', 10, 2, 'ClipboardCheck', 'C'),
+    menu(12, 'ScoringView', '职能评分', 10, 2, 'ClipboardCheck', 'C'),
+    menu(13, 'PerformanceBaseMaintain', '绩效基数维护', 10, 3, 'Settings', 'C'),
     menu(3, 'RuleEngine', '规则引擎', 0, 20, 'Cpu', 'C'),
     menu(4, 'Template', '绩效模板', 0, 30, 'LayoutTemplate', 'C'),
-    menu(102, 'ProcessDesign', '流程设计', 0, 35, 'Workflow', 'C'),
     menu(5, 'Result', '结果展示', 0, 40, 'PieChart', 'C'),
     menu(90, 'SystemManagement', '系统管理', 0, 90, 'Settings2', 'M'),
     menu(91, 'SysUserManage', '用户管理', 90, 1, 'Users', 'C'),
@@ -209,33 +278,45 @@ const defaultState = () => ({
     menu(96, 'Dict', '字典管理', 90, 6, 'BookOpen', 'C'),
     menu(97, 'SysConfigManage', '系统参数', 90, 7, 'Settings2', 'C'),
     menu(101, 'AiConfigManage', 'AI设置', 90, 8, 'Settings2', 'C'),
-    menu(98, 'OperLog', '操作日志', 90, 9, 'Activity', 'C'),
-    menu(99, 'SysLoginLogManage', '登录日志', 90, 10, 'Key', 'C'),
+    menu(102, 'VariableMapping', '变量映射表', 90, 9, 'BookOpen', 'C'),
+    menu(98, 'OperLog', '操作日志', 90, 10, 'Activity', 'C'),
+    menu(99, 'SysLoginLogManage', '登录日志', 90, 11, 'Key', 'C'),
 
-    menu(100, 'StaffMaintenance', '\u7ec4\u7ec7\u67b6\u6784', 90, 11, 'Users', 'C'),
+    menu(100, 'StaffMaintenance', '\u7ec4\u7ec7\u67b6\u6784', 90, 12, 'Users', 'C'),
   ],
   dictTypes: [{ dictId: 1, dictName: '系统状态', dictType: 'sys_normal_disable', status: '2', remark: '', createdAt: now(), updatedAt: now() }],
   dictData: [
     { dictCode: 1, dictSort: 1, dictLabel: '正常', dictValue: '2', dictType: 'sys_normal_disable', cssClass: '', listClass: 'success', isDefault: 'Y', status: '2', remark: '', createdAt: now(), updatedAt: now() },
-    { dictCode: 2, dictSort: 2, dictLabel: '禁用', dictValue: '1', dictType: 'sys_normal_disable', cssClass: '', listClass: 'danger', isDefault: 'N', status: '2', remark: '', createdAt: now(), updatedAt: now() },
+    { dictCode: 2, dictSort: 2, dictLabel: '停用', dictValue: '1', dictType: 'sys_normal_disable', cssClass: '', listClass: 'danger', isDefault: 'N', status: '2', remark: '', createdAt: now(), updatedAt: now() },
   ],
   configs: [{ configId: 1, configName: '系统名称', configKey: 'sys.name', configValue: '绩效管理系统', configType: 'Y', remark: '', createdAt: now(), updatedAt: now() }],
   dbConfigs: [{ id: 1, type: 'MySQL', host: 'localhost', port: 3306, database: 'pms_demo', username: 'demo', password: '', description: '本地演示连接', created_at: now(), updated_at: now(), created_by: 'mock' }],
   metrics: [
     { id: 1, name: '销售额', variable_name: 'sales_amount', year: 2026, month: 4, db_config_id: 1, unit: '元', department: '销售一部', category: '销售', type: 'SOURCE_DATA', sql_query: 'select 100000 as sales_amount', status: 'ACTIVE', created_at: now(), updated_at: now(), created_by: 'mock', updated_by: 'mock' },
   ],
-  targets: [{ id: 1, name: '销售目标', unit: '元', variable_key: 'target_sales', department: '销售一部', period_start: '2026-04', period_end: '2026-04', status: 'DRAFT', description: '演示目标', created_at: now(), updated_at: now(), created_by: 'mock', updated_by: 'mock', detail_total: 0, pending_count: 0 }],
+  targets: [
+    { id: 1, name: '销售目标', unit: '元', variable_key: 'target_sales', department: '销售一部', period_start: '2026-04', period_end: '2026-04', status: 'DRAFT', description: '演示目标', created_at: now(), updated_at: now(), created_by: 'mock', updated_by: 'mock', detail_total: 0, pending_count: 0 },
+    { id: 2, name: '销售额目标', unit: '万元', variable_key: 'target_sales', department: '商业业务部', period_start: '2026-05', period_end: '2026-12', status: 'ACTIVE', description: '商业销售额目标值', created_at: now(), updated_at: now(), created_by: 'mock', updated_by: 'mock', detail_total: 0, pending_count: 0 },
+    { id: 3, name: '毛利额目标', unit: '万元', variable_key: 'target_margin', department: '商业业务部', period_start: '2026-05', period_end: '2026-12', status: 'ACTIVE', description: '商业毛利额目标值', created_at: now(), updated_at: now(), created_by: 'mock', updated_by: 'mock', detail_total: 0, pending_count: 0 },
+    { id: 4, name: 'AB品销售目标', unit: '万元', variable_key: 'target_ab_product_sales', department: '商业业务部', period_start: '2026-05', period_end: '2026-12', status: 'ACTIVE', description: '商业AB品销售额目标值', created_at: now(), updated_at: now(), created_by: 'mock', updated_by: 'mock', detail_total: 0, pending_count: 0 },
+    { id: 5, name: '新工业X品销售目标', unit: '万元', variable_key: 'target_x_product_sales', department: '商业业务部', period_start: '2026-05', period_end: '2026-12', status: 'ACTIVE', description: '商业新工业X品销售目标值', created_at: now(), updated_at: now(), created_by: 'mock', updated_by: 'mock', detail_total: 0, pending_count: 0 },
+  ],
   targetDetails: [] as AnyRecord[],
-  scoreBases: [{ id: 1, name: '主管能力评分', variable_key: 'manager_score', description: '演示评分项目', score_type: 'NUMERIC', max_score: 100, period_start: '2026-04', period_end: '2026-04', department: '销售一部', status: 'DRAFT', created_at: now(), updated_at: now(), created_by: 'mock', updated_by: 'mock' }],
+  scoreBases: [
+    { id: 1, name: '主管能力评分', variable_key: 'manager_score', description: '演示评分项目', score_type: 'NUMERIC', max_score: 100, period_start: '2026-04', period_end: '2026-04', department: '销售一部', status: 'DRAFT', created_at: now(), updated_at: now(), created_by: 'mock', updated_by: 'mock' },
+    { id: 2, name: '组织管理评分', variable_key: 'org_management_score', description: '商业业务部组织管理考核评分', score_type: 'NUMERIC', max_score: 120, period_start: '2026-05', period_end: '2026-12', department: '商业业务部', status: 'ACTIVE', created_at: now(), updated_at: now(), created_by: 'mock', updated_by: 'mock' },
+    { id: 3, name: '上级主管评分', variable_key: 'supervisor_score', description: '商业业务部上级主管评分', score_type: 'NUMERIC', max_score: 120, period_start: '2026-05', period_end: '2026-12', department: '商业业务部', status: 'ACTIVE', created_at: now(), updated_at: now(), created_by: 'mock', updated_by: 'mock' },
+  ],
   scoreDetails: [] as AnyRecord[],
   salesProducts: [] as AnyRecord[],
-  templates: [{ id: 1, name: '销售个人绩效模板', templateType: 'PERSONAL', description: '演示个人模板', userIds: ['2'], linkedRuleGraphId: '', linkedProcessId: '', schemeName: '默认方案', status: 'DRAFT', period: '2026-04', createdAt: now(), updatedAt: now(), kpis: [] }],
+  templates: [{ id: 1, name: '销售个人绩效模板', templateType: 'PERSONAL', description: '演示个人模板', userIds: ['2'], linkedRuleGraphId: '', schemeName: '默认方案', status: 'DRAFT', period: '2026-04', createdAt: now(), updatedAt: now(), kpis: [] }],
   executionLogs: [] as AnyRecord[],
   scoreResults: [
     { id: 1, year: 2026, month: 4, name: '绩效HR', salesman_id: '2', dept: '人力资源部', group: '默认组', post: '绩效HR', score: 90, performance_amount: 1000, grade: 'A', status: 'COMPLETED', created_at: now(), updated_at: now() },
   ],
   ruleGraphs: [
     { id: 'graph_demo', name: '演示绩效图谱', description: '本地演示图谱', tags: ['demo'], department: '销售一部', status: 1, author: 'mock', createdAt: now(), updatedAt: now(), graphData: { nodes: [], edges: [] }, requestParams: {} },
+    createFunctionalEmployeeRuleGraph(),
   ],
   staff: [
     { id: 1, name: '\u7ee9\u6548HR', department: '\u4eba\u529b\u8d44\u6e90\u90e8', group: '\u9ed8\u8ba4\u7ec4', position: '\u7ee9\u6548HR', remark: '', zhiyid: '2', zhiybh: 'HR001' },
@@ -277,6 +358,7 @@ const collectDepartments = (state: MockState) => {
   state.salesProducts.forEach(item => add(item.department))
   state.templates.forEach(item => add(item.department))
   state.scoreResults.forEach(item => add(item.dept))
+  state.ruleGraphs.forEach(item => add(item.department))
   ;(state as AnyRecord).departmentProfiles?.forEach((item: AnyRecord) => add(item.department))
 
   return Array.from(names)
@@ -286,21 +368,45 @@ const normalizeState = (state: MockState): MockState => {
   state.staff = Array.isArray(state.staff) ? state.staff : []
   state.menus = Array.isArray(state.menus) ? state.menus : []
   state.menus = state.menus.filter(item => item.menuName !== 'NotificationCenter')
-  if (!state.menus.some(item => item.menuName === 'ProcessDesign')) {
-    state.menus.push(menu(102, 'ProcessDesign', '流程设计', 0, 35, 'Workflow', 'C'))
-  }
   state.notificationConfigs = Array.isArray(state.notificationConfigs) ? state.notificationConfigs : []
   state.todos = Array.isArray(state.todos) ? state.todos : []
   state.wecomMessages = Array.isArray(state.wecomMessages) ? state.wecomMessages : []
   ;(state as AnyRecord).departmentProfiles = Array.isArray((state as AnyRecord).departmentProfiles) ? (state as AnyRecord).departmentProfiles : []
   const demoStaff = defaultState().staff
+  const demoState = defaultState()
+  state.targets = Array.isArray(state.targets) ? state.targets : []
+  state.scoreBases = Array.isArray(state.scoreBases) ? state.scoreBases : []
+  state.ruleGraphs = Array.isArray(state.ruleGraphs) ? state.ruleGraphs : []
+  demoState.targets.forEach(item => {
+    if (!state.targets.some(target => target.department === item.department && target.variable_key === item.variable_key)) {
+      state.targets.push(item)
+    }
+  })
+  demoState.scoreBases.forEach(item => {
+    if (!state.scoreBases.some(base => base.department === item.department && base.variable_key === item.variable_key)) {
+      state.scoreBases.push(item)
+    }
+  })
+  demoState.ruleGraphs.forEach(item => {
+    const existingIndex = state.ruleGraphs.findIndex(graph => graph.id === item.id || graph.name === item.name)
+    if (existingIndex >= 0) {
+      state.ruleGraphs[existingIndex] = {
+        ...state.ruleGraphs[existingIndex],
+        ...item,
+        createdAt: state.ruleGraphs[existingIndex].createdAt || item.createdAt,
+        updatedAt: now(),
+      }
+    } else {
+      state.ruleGraphs.push(item)
+    }
+  })
   demoStaff.forEach(item => {
     const existing = state.staff.find(staff => staff.zhiybh === item.zhiybh)
     if (!existing) {
       state.staff.push(item)
       return
     }
-    const hasBrokenText = /[?�╂€]/.test(`${existing.name || ''}${existing.department || ''}${existing.position || ''}`)
+    const hasBrokenText = /[?锟\uFFFD]/.test(String(existing.name || '') + String(existing.department || '') + String(existing.position || ''))
     if (hasBrokenText) Object.assign(existing, item)
   })
   if (state.notificationConfigs.length === 0) state.notificationConfigs = defaultState().notificationConfigs
@@ -321,7 +427,7 @@ const normalizeState = (state: MockState): MockState => {
       monthlyPushDay,
       monthlyPushTime,
       pushAt,
-      scheduleCycle: config.scheduleCycle || `${effectiveStartMonth}~${effectiveEndMonth}`,
+      scheduleCycle: config.scheduleCycle || (effectiveStartMonth + '~' + effectiveEndMonth),
       scheduleTime: monthlyPushTime,
       projects: Array.isArray(config.projects) ? config.projects : [],
     }
@@ -411,6 +517,53 @@ const crud = (state: MockState, collection: keyof MockState, idKey: string, path
   }
 }
 
+const toBackendMetric = (m: any) => {
+  if (!m) return m;
+  const copy = { ...m };
+  
+  // 复制/映射基本属性
+  copy.ID = m.id || m.ID;
+  copy.Name = m.name || m.Name;
+  copy.VariableName = m.variable_name || m.VariableName || m.variableName;
+  copy.Year = m.year || m.Year;
+  copy.Month = m.month || m.Month;
+  copy.DBConfigID = m.db_config_id || m.DBConfigID || m.dbConfigId;
+  copy.Unit = m.unit || m.Unit;
+  copy.Department = m.department || m.Department;
+  copy.Category = m.category || m.Category;
+  copy.Type = m.type || m.Type || m.metricType || m.metric_type;
+  copy.SQLQuery = m.sql_query || m.sql || m.SQLQuery;
+  copy.Status = m.status || m.Status;
+  copy.CreatedAt = m.created_at || m.CreatedAt;
+  copy.UpdatedAt = m.updated_at || m.UpdatedAt;
+  copy.TargetUsers = m.target_users || m.TargetUsers || m.targetUserIds;
+
+  // 新增业务变量中心属性
+  copy.ValueType = m.value_type || m.ValueType || m.valueType;
+  copy.DataSource = m.data_source || m.DataSource || m.dataSource;
+  copy.Description = m.description || m.Description;
+  copy.AllowActivityCondition = m.allow_activity_condition !== undefined ? m.allow_activity_condition : m.AllowActivityCondition;
+  copy.AllowCalcComponent = m.allow_calc_component !== undefined ? m.allow_calc_component : m.AllowCalcComponent;
+  copy.AllowImport = m.allow_import !== undefined ? m.allow_import : m.AllowImport;
+  copy.IsDerived = m.is_derived !== undefined ? m.is_derived : m.IsDerived;
+  copy.StartMonth = m.start_month || m.StartMonth || m.startMonth;
+  copy.EndMonth = m.end_month || m.EndMonth || m.endMonth;
+  
+  // 派生公式配置
+  copy.DerivedConfig = m.derived_config || m.DerivedConfig || m.derivedConfig;
+  if (copy.DerivedConfig && typeof copy.DerivedConfig !== 'string') {
+    copy.DerivedConfig = JSON.stringify(copy.DerivedConfig);
+  }
+  
+  // 活动临时变量配置
+  copy.ActivityTempConfig = m.activity_temp_config || m.ActivityTempConfig || m.activityTempConfig;
+  if (copy.ActivityTempConfig && typeof copy.ActivityTempConfig !== 'string') {
+    copy.ActivityTempConfig = JSON.stringify(copy.ActivityTempConfig);
+  }
+  
+  return copy;
+};
+
 const handle = (config: InternalAxiosRequestConfig) => {
   const state = loadState()
   const method = (config.method || 'get').toLowerCase()
@@ -420,9 +573,11 @@ const handle = (config: InternalAxiosRequestConfig) => {
 
   if (path.startsWith('/auth/')) {
     const user = { userId: 1, username: 'admin', nickName: '系统管理员', avatar: '', phone: '13800000000', email: 'admin@example.com', roleId: 1, roleName: '系统管理员', roleKey: 'admin', deptId: 1, deptName: '总部', postId: 1, postName: '系统管理员' }
+    const mockCaptchaSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="112" height="48" viewBox="0 0 112 48"><rect width="112" height="48" rx="8" fill="#eef2ff"/><text x="56" y="31" text-anchor="middle" font-size="24" font-family="Arial" fill="#4338ca" font-weight="700">1234</text></svg>'
+    const mockCaptchaImage = 'data:image/svg+xml;utf8,' + encodeURIComponent(mockCaptchaSvg)
     if (path === '/auth/login') return ok({ token: 'mock-token', user })
     if (path === '/auth/me') return ok(user)
-    if (path === '/auth/captcha') return ok({ captcha_id: 'mock-captcha', image: '' })
+    if (path === '/auth/captcha') return ok({ captcha_id: 'mock-captcha', image: mockCaptchaImage })
     if (path === '/auth/captcha/verify') return ok(true)
     if (path === '/auth/public-key') return ok({ publicKey: '' })
     return ok(null)
@@ -513,7 +668,7 @@ const handle = (config: InternalAxiosRequestConfig) => {
   if (path === '/staff' && method === 'get') {
     return ok(state.staff.filter(s => Object.entries(params || {}).every(([key, value]) => {
       if (!value || key === '_t') return true
-      if (key === 'keyword') return `${s.name || ''}${s.department || ''}${s.position || ''}${s.zhiybh || ''}`.includes(String(value))
+      if (key === 'keyword') return (String(s.name || '') + String(s.department || '') + String(s.position || '') + String(s.zhiybh || '')).includes(String(value))
       return String(s[key] ?? '').includes(String(value))
     })))
   }
@@ -559,7 +714,7 @@ const handle = (config: InternalAxiosRequestConfig) => {
       const scenes = Array.isArray(project.scenes) && project.scenes.length ? project.scenes : [body.scene]
       scenes.forEach((scene: string) => {
       recipients.forEach(staff => {
-        const title = project.projectName ? `${body.title} - ${project.projectName}` : body.title
+        const title = project.projectName ? String(body.title) + ' - ' + String(project.projectName) : body.title
         const actionUrl = project.actionUrl || ''
         if ((body.channels || []).includes('TODO')) {
           state.todos.unshift({
@@ -633,13 +788,87 @@ const handle = (config: InternalAxiosRequestConfig) => {
     return ok(crud(state, 'dbConfigs', 'id', path, method, body, params))
   }
 
-  if (path === '/metrics/execute-sql') return ok({ columns: ['示例字段'], rows: [{ 示例字段: 100 }], total: 1 })
+  if (path === '/metrics/execute-sql') return ok({ columns: ['sample_value'], rows: [{ sample_value: 100 }], total: 1 })
   if (path.includes('/sync') || path.includes('/copy-to-period') || path.includes('/trigger-timer-a')) return ok({ success: true, message: '本地演示模式已处理' })
   if (path.startsWith('/metrics')) {
+    const idMatch = path.match(/\/(\d+)$/)
+    const id = idMatch ? Number(idMatch[1]) : Number(body?.id)
+
+    // 1. 删除校验：已发布活动引用拦截
+    if (method === 'delete' && id) {
+      const toDelete = state.metrics.find(m => Number(m.id) === id)
+      if (toDelete) {
+        const dataSource = toDelete.data_source || toDelete.dataSource
+        if (dataSource === 'ACTIVITY_DATA') {
+          let activityId = ''
+          try {
+            const config = typeof toDelete.activity_temp_config === 'string'
+              ? JSON.parse(toDelete.activity_temp_config)
+              : (toDelete.activity_temp_config || toDelete.activityTempConfig)
+            activityId = config?.activityId
+          } catch (e) {}
+
+          if (activityId) {
+            let activityDefs = []
+            try {
+              const stored = localStorage.getItem('pms_activityDefs')
+              if (stored) activityDefs = JSON.parse(stored)
+            } catch (e) {}
+            const act = activityDefs.find((a: any) => a.id === activityId || a.name === activityId)
+            if (act && act.status === 'active') {
+              return response(config, { code: 400, message: '该变量已被已发布活动「' + act.name + '」引用，无法直接删除，只能停用', data: null })
+            }
+          }
+        }
+      }
+    }
+
+    // 2. 新增和更新时的唯一性校验
+    if ((method === 'post' || method === 'put') && body) {
+      const varName = body.variable_name || body.variableName
+      const dept = body.department
+      const startMonth = body.start_month || body.startMonth || (body.year && body.month ? String(body.year) + '-' + String(body.month).padStart(2, '0') : '')
+      const endMonth = body.end_month || body.endMonth || startMonth
+
+      if (varName && dept && startMonth) {
+        const hasOverlap = state.metrics.some(m => {
+          // 排除自身
+          if (id && Number(m.id) === id) return false
+          const mVarName = m.variable_name || m.VariableName || m.variableName
+          const mDept = m.department || m.Department
+          if (mVarName !== varName || mDept !== dept) return false
+
+            const mStart = m.start_month || m.StartMonth || m.startMonth || (m.year && m.month ? String(m.year) + '-' + String(m.month).padStart(2, '0') : '')
+          const mEnd = m.end_month || m.EndMonth || m.endMonth || mStart
+
+          return startMonth <= mEnd && endMonth >= mStart
+        })
+
+        if (hasOverlap) {
+          return response(config, { code: 400, message: '同一生效期内已存在相同变量名「' + varName + '」，不可重复创建', data: null })
+        }
+      }
+    }
+
+    // 3. 执行基础 CRUD 逻辑
     const result = crud(state, 'metrics', 'id', path, method, body, params)
-    if (method === 'get' && path === '/metrics') return ok(paginate(result as any[], params))
-    if (method === 'post') return ok({ metric: result, sync_status: 'MOCK', message: '创建成功' })
-    return ok(result)
+
+    // 4. 对返回的数据进行 Case 兼容包装
+    if (method === 'get' && path === '/metrics') {
+      const paginated = paginate(result as any[], params)
+      const mappedItems = (paginated.items || []).map(toBackendMetric)
+      return ok({ ...paginated, items: mappedItems })
+    }
+
+    if (method === 'post') {
+      return ok({ metric: toBackendMetric(result), sync_status: 'MOCK', message: '创建成功' })
+    }
+
+    if (method === 'get' && !isListPath(path)) {
+      return ok(toBackendMetric(result))
+    }
+
+    return ok(toBackendMetric(result))
   }
 
   if (path.match(/^\/targets\/\d+\/details\/pending-count$/)) {
@@ -665,14 +894,14 @@ const handle = (config: InternalAxiosRequestConfig) => {
     const items = (body.items || []).map((item: AnyRecord) => ({ ...item, id: nextId(state.targetDetails, 'id'), targetId, status: path.endsWith('/confirm') ? 'CONFIRMED' : 'PENDING', createdAt: now(), updatedAt: now() }))
     state.targetDetails.push(...items)
     saveState(state)
-    return ok({ message: '导入成功', count: items.length, requested_count: items.length, imported_count: items.length, filtered_count: 0, filtered_truncated: false })
+    return ok({ message: '瀵煎叆鎴愬姛', count: items.length, requested_count: items.length, imported_count: items.length, filtered_count: 0, filtered_truncated: false })
   }
   if (path.match(/^\/targets\/\d+\/details\/pending$/) && method === 'delete') {
     const targetId = Number(path.split('/')[2])
     const before = state.targetDetails.length
     state.targetDetails = state.targetDetails.filter(d => !(Number(d.targetId) === targetId && d.status === 'PENDING'))
     saveState(state)
-    return ok({ message: '清理成功', count: before - state.targetDetails.length })
+    return ok({ message: '娓呯悊鎴愬姛', count: before - state.targetDetails.length })
   }
   if (path === '/targets/details/confirm-bulk') {
     const targetId = Number(body.target_id || body.targetId)
@@ -697,7 +926,7 @@ const handle = (config: InternalAxiosRequestConfig) => {
         const period = compactMonth(params.period_month || params.period || '')
         const rangeStart = compactMonth(params.period_month_start || period)
         const rangeEnd = compactMonth(params.period_month_end || period)
-        if (keyword && !`${target.name || ''}${target.variable_key || ''}`.includes(keyword)) return false
+        if (keyword && !(String(target.name || '') + String(target.variable_key || '')).includes(keyword)) return false
         if (params.department && target.department !== params.department) return false
         if ((rangeStart || rangeEnd) && !overlapsMonthRange(target.period_start, target.period_end, rangeStart, rangeEnd)) return false
         return matchesParams(target, { ...params, keyword: '', period_month: '', period: '', department: '' })
@@ -739,7 +968,7 @@ const handle = (config: InternalAxiosRequestConfig) => {
     const items = (body.items || []).map((item: AnyRecord) => ({ ...item, id: nextId(state.scoreDetails, 'id'), baseId, score_status: 'PENDING', created_at: now(), updated_at: now() }))
     state.scoreDetails.push(...items)
     saveState(state)
-    return ok({ message: '导入成功', count: items.length, requested_count: items.length, imported_count: items.length, filtered_count: 0, filtered_truncated: false })
+    return ok({ message: '瀵煎叆鎴愬姛', count: items.length, requested_count: items.length, imported_count: items.length, filtered_count: 0, filtered_truncated: false })
   }
   if (path.match(/^\/score-base\/\d+\/details\/confirm$/)) {
     const baseId = Number(path.split('/')[2])
@@ -768,7 +997,7 @@ const handle = (config: InternalAxiosRequestConfig) => {
       return false
     })
     saveState(state)
-    return ok({ message: '清理成功', count: before - state.scoreDetails.length })
+    return ok({ message: '娓呯悊鎴愬姛', count: before - state.scoreDetails.length })
   }
   if (path.match(/^\/score-base\/\d+\/details\/pending\/clear-users$/)) {
     const baseId = Number(path.split('/')[2])
@@ -784,7 +1013,7 @@ const handle = (config: InternalAxiosRequestConfig) => {
       return false
     })
     saveState(state)
-    return ok({ message: '清理成功', count: before - state.scoreDetails.length })
+    return ok({ message: '娓呯悊鎴愬姛', count: before - state.scoreDetails.length })
   }
   if (path.startsWith('/score-base/details/')) return ok(crud(state, 'scoreDetails', 'id', path, method, body, params))
   if (path.startsWith('/score-base')) {
@@ -794,7 +1023,7 @@ const handle = (config: InternalAxiosRequestConfig) => {
         const period = compactMonth(params.period_month || params.period || '')
         const rangeStart = compactMonth(params.period_month_start || period)
         const rangeEnd = compactMonth(params.period_month_end || period)
-        if (keyword && !`${base.name || ''}${base.variable_key || ''}`.includes(keyword)) return false
+        if (keyword && !(String(base.name || '') + String(base.variable_key || '')).includes(keyword)) return false
         if (params.department && base.department !== params.department) return false
         if ((rangeStart || rangeEnd) && !overlapsMonthRange(base.period_start, base.period_end, rangeStart, rangeEnd)) return false
         return matchesParams(base, { ...params, keyword: '', period_month: '', period: '', department: '' })
@@ -818,7 +1047,7 @@ const handle = (config: InternalAxiosRequestConfig) => {
   }
 
   if (path === '/sales-products/import' || path === '/sales-products/import/override') {
-    const items = (body.items || []).map((item: AnyRecord) => ({ ...item, id: nextId(state.salesProducts, 'id'), batch_id: `mock_${Date.now()}`, status: 'PENDING', created_at: now(), updated_at: now() }))
+    const items = (body.items || []).map((item: AnyRecord) => ({ ...item, id: nextId(state.salesProducts, 'id'), batch_id: 'mock_' + Date.now(), status: 'PENDING', created_at: now(), updated_at: now() }))
     if (path.endsWith('/override')) state.salesProducts = state.salesProducts.filter(p => !(p.department === body.department && p.year === body.year && p.month === body.month))
     state.salesProducts.push(...items)
     saveState(state)
@@ -844,7 +1073,7 @@ const handle = (config: InternalAxiosRequestConfig) => {
   if (path.startsWith('/template')) return ok(crud(state, 'templates', 'id', path, method, body, params))
 
   if (path === '/score-calculation/submit') {
-    const execution = { execution_id: `exec_${Date.now()}`, template_id: body.template_id, template_name: '本地演示模板', period: `${body.year}-${String(body.month).padStart(2, '0')}`, department: body.department || '全部', status: 'COMPLETED', total_count: 1, success_count: 1, failed_count: 0, started_at: now(), finished_at: now() }
+    const execution = { execution_id: 'exec_' + Date.now(), template_id: body.template_id, template_name: '本地演示模板', period: String(body.year) + '-' + String(body.month).padStart(2, '0'), department: body.department || '全部', status: 'COMPLETED', total_count: 1, success_count: 1, failed_count: 0, started_at: now(), finished_at: now() }
     state.executionLogs.unshift(execution)
     saveState(state)
     return ok({ execution_id: execution.execution_id, total_count: 1 })
@@ -892,11 +1121,11 @@ const handle = (config: InternalAxiosRequestConfig) => {
     return ok({ total: list.length, page, size, list: list.slice((page - 1) * size, page * size) })
   }
   if (path === '/rule-engine/save') {
-    const id = String(params.id || `graph_${Date.now()}`)
+    const id = String(params.id || ('graph_' + Date.now()))
     const existing = state.ruleGraphs.findIndex(g => g.id === id)
     const item = {
       id,
-      name: body.name || '?????',
+      name: body.name || '未命名规则',
       description: body.description || '',
       tags: body.tags || [],
       department: body.department ?? state.ruleGraphs[existing]?.department ?? '',

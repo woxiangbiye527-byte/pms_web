@@ -18,7 +18,6 @@ import {
   deleteDatabaseConfig,
   getMetrics,
   createMetric,
-  createQualitativeMetricsBatch,
   updateMetric as updateMetricApi,
   deleteMetric as deleteMetricApi,
   executeSQL,
@@ -32,64 +31,7 @@ import { encryptDbPassword, isEncryptedPassword } from '@/utils/dbPasswordCrypto
 
 import { CrossPeriodCopySqlMetricsModal } from '@/components/indicator/CrossPeriodCopySqlMetricsModal';
 
-type QualitativeConfig = {
-    totalScore: number;
-    startMonth: string;
-    endMonth: string;
-    description: string;
-};
-
-type QualitativeBatchItem = {
-    id: string;
-    name: string;
-    variableName: string;
-    description: string;
-    startMonth: string;
-    endMonth: string;
-    totalScore: number;
-    category?: string;
-};
-
-type EditableMetric = Partial<Metric> & {
-    designMode?: 'SQL' | 'QUALITATIVE';
-    qualitativeTotalScore?: number;
-    qualitativeStartMonth?: string;
-    qualitativeEndMonth?: string;
-    qualitativeDescription?: string;
-};
-
-const QUALITATIVE_SQL_PREFIX = 'QUALITATIVE:';
-
-const buildQualitativePayload = (config: QualitativeConfig) =>
-    `${QUALITATIVE_SQL_PREFIX}${JSON.stringify(config)}`;
-
-const parseQualitativePayload = (sql?: string): QualitativeConfig => {
-    const fallbackMonth = normalizeMonthValue(currentMonthInShanghai()) || currentMonthInShanghai();
-    if (!sql || !sql.startsWith(QUALITATIVE_SQL_PREFIX)) {
-        return {
-            totalScore: 100,
-            startMonth: fallbackMonth,
-            endMonth: fallbackMonth,
-            description: '',
-        };
-    }
-    try {
-        const parsed = JSON.parse(sql.slice(QUALITATIVE_SQL_PREFIX.length));
-        return {
-            totalScore: Number(parsed?.totalScore) > 0 ? Number(parsed.totalScore) : 100,
-            startMonth: normalizeMonthValue(parsed?.startMonth) || fallbackMonth,
-            endMonth: normalizeMonthValue(parsed?.endMonth) || normalizeMonthValue(parsed?.startMonth) || fallbackMonth,
-            description: String(parsed?.description || ''),
-        };
-    } catch {
-        return {
-            totalScore: 100,
-            startMonth: fallbackMonth,
-            endMonth: fallbackMonth,
-            description: '',
-        };
-    }
-};
+type EditableMetric = Partial<Metric>;
 
 const TABLE_SCHEMA = {
     tableName: 'transactions',
@@ -285,9 +227,6 @@ const metricTypeBadgeClass = (type?: 'SOURCE_DATA' | 'CALCULATED' | 'RUNTIME') =
 const metricTypeLabel = (type?: 'SOURCE_DATA' | 'CALCULATED' | 'RUNTIME') =>
     type === 'CALCULATED' ? '计算指标' : type === 'RUNTIME' ? '运行时指标' : '源数据指标';
 
-const isQualitativeMetric = (metric?: EditableMetric | Metric) =>
-    (metric as EditableMetric | undefined)?.designMode === 'QUALITATIVE' ||
-    String(metric?.sql || '').startsWith(QUALITATIVE_SQL_PREFIX);
 
 /** 与后端 validateSQLQuery 一致（SOURCE_DATA / CALCULATED，需同步业务员表） */
 function validateSyncMetricSqlShape(sql: string, variableName: string): string | null {
@@ -367,31 +306,22 @@ export const IndicatorView: React.FC = () => {
     const [isAddingCategory, setIsAddingCategory] = useState(false);
     const [newCategoryName, setNewCategoryName] = useState('');
     const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
-    const [isQualitativeBatchOpen, setIsQualitativeBatchOpen] = useState(false);
-    const [editingQualitativeMetricId, setEditingQualitativeMetricId] = useState<number | null>(null);
-    const [qualitativeBatchItems, setQualitativeBatchItems] = useState<QualitativeBatchItem[]>([]);
-
     // 创建/编辑状态
     const [currentMetric, setCurrentMetric] = useState<EditableMetric>({
         id: '',
         name: '',
         sourceType: MetricSource.L1_SQL,
         metricType: 'SOURCE_DATA',
-        designMode: 'SQL',
         year: nowYear,
         month: nowMonth,
         unit: '',
         sql: "SELECT SUM(price * quantity) \nFROM transactions \nWHERE billerId = '{userId}'",
         category: '',
         targetUserIds: [],
-        qualitativeTotalScore: 100,
-        qualitativeStartMonth: nowYm,
-        qualitativeEndMonth: nowYm,
-        qualitativeDescription: '',
     });
     const forbiddenSqlChars = useMemo(
-        () => currentMetric.designMode === 'QUALITATIVE' ? [] : findForbiddenChineseChars(currentMetric.sql || ''),
-        [currentMetric.designMode, currentMetric.sql]
+        () => findForbiddenChineseChars(currentMetric.sql || ''),
+        [currentMetric.sql]
     );
 
     const [tempDbConfig, setTempDbConfig] = useState(dbConfig);
@@ -494,45 +424,6 @@ export const IndicatorView: React.FC = () => {
         loadStaffList();
     };
 
-    const createQualitativeBatchItem = (seed?: Partial<QualitativeBatchItem>): QualitativeBatchItem => ({
-        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        name: seed?.name || '',
-        variableName: seed?.variableName || '',
-        description: seed?.description || '',
-        startMonth: normalizeMonthValue(seed?.startMonth) || metricCreatedMonth,
-        endMonth: normalizeMonthValue(seed?.endMonth) || normalizeMonthValue(seed?.startMonth) || metricCreatedMonth,
-        totalScore: Number(seed?.totalScore || 100),
-        category: seed?.category || (activeTab !== 'ALL' ? activeTab : ''),
-    });
-
-    const handleOpenQualitativeBatch = (metric?: Metric) => {
-        if (metric && isQualitativeMetric(metric)) {
-            const config = parseQualitativePayload(metric.sql);
-            setEditingQualitativeMetricId(metric.backendId || null);
-            setQualitativeBatchItems([
-                createQualitativeBatchItem({
-                    name: metric.name,
-                    variableName: metric.variableName || metric.id,
-                    description: config.description,
-                    startMonth: config.startMonth,
-                    endMonth: config.endMonth,
-                    totalScore: config.totalScore,
-                    category: metric.category || '',
-                }),
-            ]);
-        } else {
-            setEditingQualitativeMetricId(null);
-            setQualitativeBatchItems([createQualitativeBatchItem()]);
-        }
-        setIsQualitativeBatchOpen(true);
-    };
-
-    const handleCloseQualitativeBatch = () => {
-        setIsQualitativeBatchOpen(false);
-        setEditingQualitativeMetricId(null);
-        setQualitativeBatchItems([]);
-    };
-
     // 返回列表
     const handleGoList = () => {
         setIndicatorView('list');
@@ -584,11 +475,6 @@ export const IndicatorView: React.FC = () => {
             updated_at: m.UpdatedAt,
             department: m.Department,
             targetUserIds: m.TargetUsers || [],
-            designMode: String(m.SQLQuery || '').startsWith(QUALITATIVE_SQL_PREFIX) ? 'QUALITATIVE' : 'SQL',
-            qualitativeTotalScore: parseQualitativePayload(m.SQLQuery).totalScore,
-            qualitativeStartMonth: parseQualitativePayload(m.SQLQuery).startMonth,
-            qualitativeEndMonth: parseQualitativePayload(m.SQLQuery).endMonth,
-            qualitativeDescription: parseQualitativePayload(m.SQLQuery).description,
         } as EditableMetric));
     }, [workspaceDepartment, backendMetrics, hasLoadedFromBackend]);
 
@@ -728,7 +614,7 @@ export const IndicatorView: React.FC = () => {
             alert(`SQL 中不允许中文标点（如 ，、）。检测到：${forbiddenSqlChars.join(' ')}`);
             return;
         }
-        if (currentMetric.designMode !== 'QUALITATIVE' && !currentMetric.dbConfigId) {
+        if (!currentMetric.dbConfigId) {
             alert('请先选择数据库连接');
             return;
         }
@@ -776,7 +662,6 @@ export const IndicatorView: React.FC = () => {
             name: '',
             sourceType: MetricSource.L1_SQL,
             metricType: 'SOURCE_DATA',
-            designMode: 'SQL',
             year: Number(ym.slice(0, 4)),
             month: Number(ym.slice(5, 7)),
             unit: '',
@@ -785,39 +670,21 @@ export const IndicatorView: React.FC = () => {
             category: activeTab !== 'ALL' ? activeTab : '',
             dbConfigId: dbConfig.id || dbConfigList[0]?.id,
             targetUserIds: [],
-            qualitativeTotalScore: 100,
         });
         handleOpenEditor(null);
     };
 
     const handleOpenEdit = (metric: Metric) => {
-        if (isQualitativeMetric(metric)) {
-            handleOpenQualitativeBatch(metric);
-            return;
-        }
         setCurrentMetric({
             ...metric,
-            variableName: metric.variableName || metric.id, // 如果没有 variableName，使用 id
+            variableName: metric.variableName || metric.id,
             targetUserIds: metric.targetUserIds || [],
-            designMode: isQualitativeMetric(metric) ? 'QUALITATIVE' : 'SQL',
-            qualitativeTotalScore: parseQualitativePayload(metric.sql).totalScore,
-            qualitativeStartMonth: parseQualitativePayload(metric.sql).startMonth,
-            qualitativeEndMonth: parseQualitativePayload(metric.sql).endMonth,
-            qualitativeDescription: parseQualitativePayload(metric.sql).description,
         });
         handleOpenEditor(metric.id);
     };
 
     const handleSave = async () => {
-        const isQualitative = currentMetric.designMode === 'QUALITATIVE';
-        const payloadSql = isQualitative
-            ? buildQualitativePayload({
-                totalScore: Number(currentMetric.qualitativeTotalScore || 0),
-                startMonth: normalizeMonthValue(currentMetric.qualitativeStartMonth) || metricCreatedMonth,
-                endMonth: normalizeMonthValue(currentMetric.qualitativeEndMonth) || normalizeMonthValue(currentMetric.qualitativeStartMonth) || metricCreatedMonth,
-                description: currentMetric.qualitativeDescription || '',
-            })
-            : currentMetric.sql || '';
+        const payloadSql = currentMetric.sql || '';
         // 验证必填字段
         if (!currentMetric.name || !currentMetric.unit) {
             alert("请填写指标名称和单位");
@@ -827,7 +694,7 @@ export const IndicatorView: React.FC = () => {
             alert("请填写指标变量名");
             return;
         }
-        if (currentMetric.designMode !== 'QUALITATIVE' && !currentMetric.sql) {
+        if (!currentMetric.sql) {
             alert("SQL 指标必须包含查询语句");
             return;
         }
@@ -839,7 +706,7 @@ export const IndicatorView: React.FC = () => {
             alert("请选择指标类型");
             return;
         }
-        if (currentMetric.designMode !== 'QUALITATIVE' && !currentMetric.dbConfigId) {
+        if (!currentMetric.dbConfigId) {
             alert("请选择数据库连接");
             return;
         }
@@ -848,16 +715,7 @@ export const IndicatorView: React.FC = () => {
             return;
         }
 
-        if (currentMetric.designMode === 'QUALITATIVE') {
-            if (!Number(currentMetric.qualitativeTotalScore || 0)) {
-                alert("请填写定性指标总分");
-                return;
-            }
-            if (!normalizeMonthValue(currentMetric.qualitativeStartMonth) || !normalizeMonthValue(currentMetric.qualitativeEndMonth)) {
-                alert("请选择定性指标的开始和结束月份");
-                return;
-            }
-        } else if (currentMetric.metricType === 'RUNTIME') {
+        if (currentMetric.metricType === 'RUNTIME') {
             const rtErr = validateRuntimeMetricSqlShape(currentMetric.sql || '');
             if (rtErr) {
                 alert(rtErr);
@@ -887,7 +745,7 @@ export const IndicatorView: React.FC = () => {
                     variable_name: currentMetric.variableName,
                     year: Number(currentMetric.year),
                     month: Number(currentMetric.month),
-                    db_config_id: currentMetric.designMode === 'QUALITATIVE' ? undefined : Number(currentMetric.dbConfigId),
+                    db_config_id: Number(currentMetric.dbConfigId),
                     unit: currentMetric.unit,
                     department: workspaceDepartment || calculationScope.department,
                     category: currentMetric.category || '',
@@ -907,7 +765,7 @@ export const IndicatorView: React.FC = () => {
                     variable_name: currentMetric.variableName,
                     year: Number(currentMetric.year),
                     month: Number(currentMetric.month),
-                    db_config_id: currentMetric.designMode === 'QUALITATIVE' ? undefined : Number(currentMetric.dbConfigId),
+                    db_config_id: Number(currentMetric.dbConfigId),
                     unit: currentMetric.unit,
                     department: workspaceDepartment || calculationScope.department,
                     category: currentMetric.category || '',
@@ -957,101 +815,6 @@ export const IndicatorView: React.FC = () => {
                 }
             },
         });
-    };
-
-    const updateQualitativeBatchItem = (itemId: string, patch: Partial<QualitativeBatchItem>) => {
-        setQualitativeBatchItems(prev =>
-            prev.map(item => (item.id === itemId ? { ...item, ...patch } : item)),
-        );
-    };
-
-    const addQualitativeBatchItem = () => {
-        setQualitativeBatchItems(prev => [...prev, createQualitativeBatchItem()]);
-    };
-
-    const removeQualitativeBatchItem = (itemId: string) => {
-        setQualitativeBatchItems(prev => (prev.length <= 1 ? prev : prev.filter(item => item.id !== itemId)));
-    };
-
-    const handleSaveQualitativeBatch = async () => {
-        const normalizedItems = qualitativeBatchItems.map(item => ({
-            ...item,
-            startMonth: normalizeMonthValue(item.startMonth) || '',
-            endMonth: normalizeMonthValue(item.endMonth) || '',
-            totalScore: Number(item.totalScore || 0),
-        }));
-
-        for (const item of normalizedItems) {
-            if (!item.name || !item.variableName) {
-                alert('请填写定性指标名称和变量名');
-                return;
-            }
-            if (!item.startMonth || !item.endMonth) {
-                alert('请填写定性指标的开始和结束月份');
-                return;
-            }
-            if (!item.totalScore) {
-                alert('请填写定性指标总分');
-                return;
-            }
-        }
-
-        setIsLoading(true);
-        setApiError(null);
-        try {
-            if (editingQualitativeMetricId && normalizedItems.length === 1) {
-                const item = normalizedItems[0];
-                const [startYear, startMonth] = item.startMonth.split('-').map(Number);
-                const payload = buildQualitativePayload({
-                    totalScore: item.totalScore,
-                    startMonth: item.startMonth,
-                    endMonth: item.endMonth,
-                    description: item.description || '',
-                });
-                const res = await updateMetricApi(editingQualitativeMetricId, {
-                    name: item.name,
-                    variable_name: item.variableName,
-                    year: startYear,
-                    month: startMonth,
-                    unit: '定性',
-                    department: workspaceDepartment || calculationScope.department,
-                    category: item.category || '',
-                    type: 'SOURCE_DATA',
-                    sql_query: payload,
-                    status: 'ACTIVE',
-                });
-                setBackendMetrics(prev => prev.map(m => (m.ID === res.data.data.ID ? res.data.data : m)));
-            } else {
-                const responses = await createQualitativeMetricsBatch(
-                    normalizedItems.map(item => ({
-                        name: item.name,
-                        variable_name: item.variableName,
-                        start_month: item.startMonth,
-                        end_month: item.endMonth,
-                        description: item.description,
-                        total_score: item.totalScore,
-                        unit: '定性',
-                        department: workspaceDepartment || calculationScope.department,
-                        category: item.category || '',
-                        status: 'ACTIVE',
-                    })),
-                );
-                setBackendMetrics(prev => [
-                    ...prev,
-                    ...responses
-                        .map(response => response.data.data?.metric)
-                        .filter(Boolean),
-                ]);
-            }
-            setMetricListNonce(n => n + 1);
-            handleCloseQualitativeBatch();
-        } catch (error: any) {
-            const msg = error.response?.data?.message || error.message || '保存定性指标失败';
-            setApiError(msg);
-            alert(`保存失败: ${msg}`);
-        } finally {
-            setIsLoading(false);
-        }
     };
 
     const handleBatchDelete = () => {
@@ -1326,7 +1089,7 @@ export const IndicatorView: React.FC = () => {
             <>
                 <DepartmentLanding
                     title="指标定义部门首页"
-                    description="请先选择要维护的部门，再进入该部门下的 SQL 指标与定性指标维护。"
+                    description="请先选择要维护的部门，再进入该部门下的 SQL 指标维护。"
                     itemLabel="指标"
                     departments={deptList}
                     counts={deptCounts}
@@ -1502,12 +1265,6 @@ export const IndicatorView: React.FC = () => {
                             >
                                 <Plus className="w-4 h-4" /> 新建 SQL 指标
                             </button>
-                            <button
-                                onClick={() => handleOpenQualitativeBatch()}
-                                className="flex items-center gap-2 px-4 py-2 border border-emerald-200 bg-emerald-50 text-emerald-700 text-sm font-bold rounded-lg hover:bg-emerald-100 transition shadow-sm"
-                            >
-                                <FolderPlus className="w-4 h-4" /> 批量创建定性指标
-                            </button>
 
                             {selectedMetricIds.size > 0 && (
                                 <button
@@ -1536,16 +1293,6 @@ export const IndicatorView: React.FC = () => {
                             </div>
                             <span className="font-bold text-gray-600 group-hover:text-indigo-700 text-sm">新建指标</span>
                             <span className="text-xs text-gray-400 mt-0.5">L1 基础数据层</span>
-                        </button>
-                        <button
-                            onClick={() => handleOpenQualitativeBatch()}
-                            className="flex flex-col items-center justify-center p-3 border-2 border-dashed border-emerald-300 rounded-xl hover:border-emerald-500 hover:bg-emerald-50 transition group min-h-[96px]"
-                        >
-                            <div className="mb-2 flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 transition shadow-sm group-hover:bg-emerald-200 group-hover:text-emerald-700">
-                                <FolderPlus className="w-4 h-4 text-emerald-500 group-hover:text-emerald-700" />
-                            </div>
-                            <span className="font-bold text-emerald-700 text-sm">批量创建定性指标</span>
-                            <span className="text-xs text-emerald-500 mt-0.5">总分制 + 时间范围</span>
                         </button>
 
                         {displayedMetrics.map(metric => {
@@ -1599,25 +1346,13 @@ export const IndicatorView: React.FC = () => {
                                         </span>
                                     </div>
 
-                                        {isQualitativeMetric(metric) ? (
-                                            <div className="rounded-lg border border-emerald-100 bg-emerald-50 p-2 mb-2 flex-1 overflow-hidden">
-                                                <div className="text-[10px] font-bold text-emerald-700">定性指标</div>
-                                                <div className="mt-1 text-[10px] text-emerald-600 truncate">
-                                                    {parseQualitativePayload(metric.sql).startMonth} 至 {parseQualitativePayload(metric.sql).endMonth}
-                                                </div>
-                                                <div className="mt-1 text-[10px] text-emerald-700 truncate">
-                                                    总分 {parseQualitativePayload(metric.sql).totalScore}
-                                                </div>
-                                            </div>
-                                        ) : (
-                                            <div className="bg-gray-900 rounded-lg p-2 mb-2 flex-1 overflow-hidden relative group/code border border-gray-800 group-hover:border-indigo-900 transition">
+                                        <div className="bg-gray-900 rounded-lg p-2 mb-2 flex-1 overflow-hidden relative group/code border border-gray-800 group-hover:border-indigo-900 transition">
                                                 <code className="text-[9px] text-green-400 font-mono leading-relaxed block h-10 overflow-hidden">
                                                     {metric.sql}
                                                 </code>
                                                 <div className="absolute inset-0 bg-gradient-to-b from-transparent to-gray-900/90 pointer-events-none"></div>
                                                 <Database className="absolute bottom-1.5 right-1.5 w-3 h-3 text-gray-600 group-hover:text-indigo-400 transition" />
                                             </div>
-                                        )}
 
                                     <div className="flex justify-between items-center text-xs pt-2 border-t border-gray-50">
                                         <span className="text-gray-400 text-[10px]">单位: <span className="font-bold text-gray-600">{metric.unit}</span></span>
@@ -1817,7 +1552,7 @@ export const IndicatorView: React.FC = () => {
                                             </select>
                                         </div>
                                         {/* 目标用户配置：仅在运行时指标时显示 */}
-                                        {currentMetric.metricType === 'RUNTIME' && currentMetric.designMode !== 'QUALITATIVE' && (
+                                        {currentMetric.metricType === 'RUNTIME' && (
                                             <div className="col-span-2 lg:col-span-6">
                                                 <label className="text-xs font-bold text-gray-500 mb-1.5 block flex items-center gap-1">
                                                     <UsersIcon className="w-3.5 h-3.5" /> 目标用户 <span className="text-red-400">*</span>
@@ -2092,146 +1827,6 @@ export const IndicatorView: React.FC = () => {
                         </div>
                     );
                 })()}
-
-                {isQualitativeBatchOpen && (
-                    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm">
-                        <div className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-                            <div className="flex items-center justify-between border-b border-gray-100 px-6 py-5">
-                                <div>
-                                    <h3 className="text-xl font-black text-gray-900">
-                                        {editingQualitativeMetricId ? '编辑定性指标' : '批量创建定性指标'}
-                                    </h3>
-                                    <p className="mt-1 text-sm text-gray-500">在这个界面里一次配置多个定性指标，按总分制和时间范围统一创建。</p>
-                                </div>
-                                <button onClick={handleCloseQualitativeBatch} className="rounded-xl p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600">
-                                    <X className="h-5 w-5" />
-                                </button>
-                            </div>
-
-                            <div className="flex-1 overflow-y-auto bg-gray-50 px-6 py-6">
-                                <div className="space-y-4">
-                                    {qualitativeBatchItems.map((item, index) => (
-                                        <div key={item.id} className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
-                                            <div className="mb-4 flex items-center justify-between">
-                                                <div className="text-sm font-bold text-emerald-700">定性指标 {index + 1}</div>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => removeQualitativeBatchItem(item.id)}
-                                                    disabled={qualitativeBatchItems.length <= 1}
-                                                    className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-500 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                                >
-                                                    <Trash2 className="h-3.5 w-3.5" />
-                                                    删除
-                                                </button>
-                                            </div>
-                                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-                                                <div>
-                                                    <label className="mb-1.5 block text-xs font-bold text-gray-500">指标名 <span className="text-red-400">*</span></label>
-                                                    <input
-                                                        value={item.name}
-                                                        onChange={e => updateQualitativeBatchItem(item.id, { name: e.target.value })}
-                                                        className="w-full rounded-xl border border-gray-200 p-2.5 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
-                                                        placeholder="例如：服务态度评价"
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <label className="mb-1.5 block text-xs font-bold text-gray-500">变量名 <span className="text-red-400">*</span></label>
-                                                    <input
-                                                        value={item.variableName}
-                                                        onChange={e => updateQualitativeBatchItem(item.id, { variableName: e.target.value })}
-                                                        className="w-full rounded-xl border border-gray-200 p-2.5 text-sm font-mono outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
-                                                        placeholder="例如：service_attitude"
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <label className="mb-1.5 block text-xs font-bold text-gray-500">开始月份 <span className="text-red-400">*</span></label>
-                                                    <input
-                                                        type="month"
-                                                        value={item.startMonth}
-                                                        onChange={e => updateQualitativeBatchItem(item.id, { startMonth: e.target.value })}
-                                                        className="w-full rounded-xl border border-gray-200 p-2.5 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <label className="mb-1.5 block text-xs font-bold text-gray-500">结束月份 <span className="text-red-400">*</span></label>
-                                                    <input
-                                                        type="month"
-                                                        value={item.endMonth}
-                                                        onChange={e => updateQualitativeBatchItem(item.id, { endMonth: e.target.value })}
-                                                        className="w-full rounded-xl border border-gray-200 p-2.5 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <label className="mb-1.5 block text-xs font-bold text-gray-500">总分 <span className="text-red-400">*</span></label>
-                                                    <input
-                                                        type="number"
-                                                        min={1}
-                                                        value={item.totalScore}
-                                                        onChange={e => updateQualitativeBatchItem(item.id, { totalScore: Number(e.target.value || 0) })}
-                                                        className="w-full rounded-xl border border-gray-200 p-2.5 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
-                                                        placeholder="100"
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <label className="mb-1.5 block text-xs font-bold text-gray-500">所属分类</label>
-                                                    <select
-                                                        value={item.category || ''}
-                                                        onChange={e => updateQualitativeBatchItem(item.id, { category: e.target.value })}
-                                                        className="w-full rounded-xl border border-gray-200 p-2.5 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 bg-white"
-                                                    >
-                                                        <option value="">未分类</option>
-                                                        {metricCategories.map(cat => (
-                                                            <option key={cat} value={cat}>{cat}</option>
-                                                        ))}
-                                                    </select>
-                                                </div>
-                                                <div className="md:col-span-2 xl:col-span-2">
-                                                    <label className="mb-1.5 block text-xs font-bold text-gray-500">描述</label>
-                                                    <textarea
-                                                        value={item.description}
-                                                        onChange={e => updateQualitativeBatchItem(item.id, { description: e.target.value })}
-                                                        rows={3}
-                                                        className="w-full rounded-xl border border-gray-200 p-2.5 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
-                                                        placeholder="描述该定性指标的评价内容与适用范围"
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                                {!editingQualitativeMetricId && (
-                                    <button
-                                        type="button"
-                                        onClick={addQualitativeBatchItem}
-                                        className="mt-4 inline-flex items-center gap-2 rounded-xl border border-dashed border-emerald-300 bg-white px-4 py-2 text-sm font-bold text-emerald-700 transition hover:bg-emerald-50"
-                                    >
-                                        <Plus className="h-4 w-4" />
-                                        添加一个定性指标
-                                    </button>
-                                )}
-                            </div>
-
-                            <div className="flex items-center justify-between border-t border-gray-100 bg-white px-6 py-4">
-                                <div className="text-sm text-gray-500">
-                                    {editingQualitativeMetricId ? '当前为单条编辑模式。' : `本次将创建 ${qualitativeBatchItems.length} 条定性指标。`}
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    <button onClick={handleCloseQualitativeBatch} className="rounded-xl px-5 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100">
-                                        取消
-                                    </button>
-                                    <button
-                                        onClick={handleSaveQualitativeBatch}
-                                        disabled={isLoading}
-                                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-                                    >
-                                        <CheckCircle2 className="h-4 w-4" />
-                                        {editingQualitativeMetricId ? '保存定性指标' : '批量创建'}
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
 
                 {/* ── 数据库配置管理 Modal ── */}
                 {isConfiguringDB && (
