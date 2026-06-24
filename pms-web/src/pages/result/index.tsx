@@ -4,9 +4,11 @@ import 'dayjs/locale/zh-cn';
 import zhCN from 'antd/locale/zh_CN';
 import {
   Button,
+  Checkbox,
   Col,
   ConfigProvider,
   Drawer,
+  Dropdown,
   Input,
   Row,
   Select,
@@ -16,9 +18,9 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { DownloadOutlined, EyeOutlined, PlayCircleOutlined } from '@ant-design/icons';
-import { Calculator, CheckCircle2, Clock, Lock } from 'lucide-react';
+import { Calculator } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import {
-  exportScoreResult,
   getScoreResultDetail,
   getScoreResultList,
   getScoreResultPeriods,
@@ -31,7 +33,6 @@ import {
   ensureProcessRuntime,
   getExecutionGuard,
   getRuntimeUserId,
-  upsertTaskStatuses,
 } from '@/services/processRuntime';
 import { getModuleScope, hasPermission } from '@/services/permissionService';
 import type { ProcessTask } from '@/types';
@@ -60,8 +61,77 @@ const getStatusMeta = (status: string) =>
 const isResultReadyForValidation = (status: string) =>
   ['FAILED', 'COMPLETED', 'failed', 'completed', '4', '1'].includes(String(status));
 
-const isResultConfirmed = (tasks: ProcessTask[]) =>
-  tasks.length > 0 && tasks.every(task => task.status === 'SUBMITTED' || task.status === 'APPROVED');
+const SUMMARY_COLUMNS = [
+  { key: 'index', title: '序号', width: 72, fixed: 'left' as const },
+  { key: 'name', title: '姓名', width: 110, fixed: 'left' as const },
+  { key: 'category', title: '部门分类', width: 110 },
+  { key: 'level1Dept', title: '一级部门', width: 180 },
+  { key: 'level2Dept', title: '二级部门', width: 160 },
+  { key: 'level3Dept', title: '小二级/三级部门', width: 170 },
+  { key: 'post', title: '岗位', width: 140 },
+  { key: 'entryDate', title: '入职时间', width: 120 },
+  { key: 'type', title: '区分', width: 100 },
+  { key: 'standardSalary', title: '标准工资', width: 110 },
+  { key: 'baseSalary', title: '基本工资', width: 110 },
+  { key: 'postSalary', title: '岗位工资', width: 110 },
+  { key: 'standardPerformanceSalary', title: '标准绩效工资', width: 130 },
+  { key: 'standardPayDays', title: '标准计薪天数', width: 130 },
+  { key: 'payDays', title: '计薪天数', width: 110 },
+  { key: 'attendanceSalary', title: '出勤工资', width: 110 },
+  { key: 'sickLeave', title: '病假', width: 90 },
+  { key: 'sickLeaveSalary', title: '病假工资', width: 110 },
+  { key: 'performance1', title: '绩效1', width: 110 },
+  { key: 'performance2', title: '绩效2', width: 110 },
+  { key: 'bonus', title: '奖金', width: 100 },
+  { key: 'subsidy1', title: '补贴1', width: 100 },
+  { key: 'subsidy2', title: '补贴2', width: 100 },
+  { key: 'overtimeSalary', title: '加班工资', width: 110 },
+  { key: 'deduction', title: '扣款', width: 100 },
+  { key: 'grossPay1', title: '应发小计1', width: 120 },
+  { key: 'annualPerformanceAccrual', title: '年度绩效计提', width: 130 },
+  { key: 'quarterPerformanceAccrual', title: '季度绩效计提', width: 130 },
+  { key: 'grossPay2', title: '应发小计2', width: 120 },
+  { key: 'socialSecurity', title: '代扣社保', width: 110 },
+  { key: 'housingFund', title: '代扣公积金', width: 120 },
+  { key: 'incomeTax', title: '代扣个税', width: 110 },
+  { key: 'netPay', title: '实发小计', width: 120 },
+  { key: 'bookingDept', title: '入账部门', width: 140 },
+  { key: 'companySocialSecurity', title: '单位社保', width: 110 },
+  { key: 'companyHousingFund', title: '单位公积金', width: 120 },
+] as const;
+
+type SummaryColumnKey = (typeof SUMMARY_COLUMNS)[number]['key'];
+
+const getResultValue = (record: ScoreResultItem, key: SummaryColumnKey, index: number) => {
+  const extra = record as ScoreResultItem & Record<string, any>;
+  const summary = new Map(
+    (extra.summary_results_cn || []).map((item: any) => [String(item.field_name || item.field_key), item.field_value]),
+  );
+  const pick = (...names: string[]) => {
+    for (const name of names) {
+      if (extra[name] !== undefined && extra[name] !== null) return extra[name];
+      if (summary.has(name)) return summary.get(name);
+    }
+    return '';
+  };
+
+  switch (key) {
+    case 'index': return index + 1;
+    case 'name': return record.name;
+    case 'category': return pick('部门分类', 'category');
+    case 'level1Dept': return pick('一级部门', 'dept', 'department', '部门') || record.dept;
+    case 'level2Dept': return pick('二级部门', 'group', '分组') || record.group;
+    case 'level3Dept': return pick('小二级/三级部门');
+    case 'post': return record.post;
+    case 'performance1': return pick('绩效1', '绩效金额', 'performance_amount') || record.performance_amount;
+    default: return pick(SUMMARY_COLUMNS.find(col => col.key === key)?.title || key, key);
+  }
+};
+
+const formatCellValue = (value: unknown) => {
+  if (value === undefined || value === null || value === '') return '-';
+  return typeof value === 'number' ? value.toFixed(2).replace(/\.00$/, '') : String(value);
+};
 
 const matchScope = (record: ScoreResultItem, scope: ReturnType<typeof getModuleScope>, currentUserId?: number, currentDeptName?: string) => {
   switch (scope.type) {
@@ -94,7 +164,6 @@ export const CalculationResultView: React.FC = () => {
     permissionProfile,
   } = useAppContext();
   const [loading, setLoading] = useState(false);
-  const [confirmingRowKey, setConfirmingRowKey] = useState<string>('');
   const [data, setData] = useState<ScoreResultItem[]>([]);
   const [periods, setPeriods] = useState<{ year: number; month: number }[]>([]);
   const [pagination, setPagination] = useState({ current: 1, pageSize: 20, total: 0 });
@@ -110,9 +179,9 @@ export const CalculationResultView: React.FC = () => {
   const [filterPost, setFilterPost] = useState('');
   const [filterName, setFilterName] = useState('');
   const [filterStatus, setFilterStatus] = useState<ScoreStatus | undefined>(undefined);
+  const [hiddenSummaryColumns, setHiddenSummaryColumns] = useState<SummaryColumnKey[]>([]);
 
   const resultScope = useMemo(() => getModuleScope(permissionProfile, 'result'), [permissionProfile]);
-  const canConfirmResult = hasPermission(permissionProfile, 'result:confirm');
   const canExportResult = hasPermission(permissionProfile, 'result:export');
   const runtimeUserId = getRuntimeUserId();
   const runtimePeriod = selectedYear && selectedMonth
@@ -305,43 +374,22 @@ export const CalculationResultView: React.FC = () => {
     }
 
     try {
-      await exportScoreResult({
-        ids,
-        year: selectedYear,
-        month: selectedMonth,
-      });
+      const rows = visibleData.map((record, rowIndex) =>
+        SUMMARY_COLUMNS.reduce<Record<string, unknown>>((acc, col) => {
+          acc[col.title] = getResultValue(record, col.key, rowIndex);
+          return acc;
+        }, {}),
+      );
+      const headers = SUMMARY_COLUMNS.map(col => col.title);
+      const worksheet = XLSX.utils.json_to_sheet(rows, { header: headers });
+      worksheet['!cols'] = SUMMARY_COLUMNS.map(col => ({ wch: Math.max(10, Math.floor(col.width / 9)) }));
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, '汇总表-终版');
+      XLSX.writeFile(workbook, `汇总表-终版_${selectedYear || ''}${selectedMonth ? `-${String(selectedMonth).padStart(2, '0')}` : ''}.xlsx`);
       message.success('导出成功');
     } catch (error) {
       console.error('导出失败:', error);
       message.error('导出失败');
-    }
-  };
-
-  const handleConfirmResult = async (record: ScoreResultItem) => {
-    if (!canConfirmResult) {
-      message.warning('当前账号暂无结果确认权限');
-      return;
-    }
-
-    const projectId = String(record.salesman_id);
-    const rowTasks = tasksByProjectId[projectId] || [];
-
-    if (!rowTasks.length) {
-      message.warning('当前用户没有这条结果的确认任务');
-      return;
-    }
-
-    if (isResultConfirmed(rowTasks)) {
-      message.info('这条结果已经确认过了');
-      return;
-    }
-
-    setConfirmingRowKey(projectId);
-    try {
-      setProcessInstances(prev => upsertTaskStatuses(prev, rowTasks.map(task => task.id), 'SUBMITTED'));
-      message.success(`已确认 ${record.name} 的结果`);
-    } finally {
-      setConfirmingRowKey('');
     }
   };
 
@@ -370,40 +418,25 @@ export const CalculationResultView: React.FC = () => {
     }
   };
 
+  const visibleSummaryColumns = useMemo(
+    () => SUMMARY_COLUMNS.filter(col => col.fixed || !hiddenSummaryColumns.includes(col.key)),
+    [hiddenSummaryColumns],
+  );
+
   const columns: ColumnsType<ScoreResultItem> = [
-    { title: '员工', dataIndex: 'name', key: 'name' },
-    { title: '部门', dataIndex: 'dept', key: 'dept', align: 'center' },
-    { title: '分组', dataIndex: 'group', key: 'group', align: 'center' },
-    { title: '岗位', dataIndex: 'post', key: 'post', align: 'center' },
-    {
-      title: '考核周期',
-      key: 'period',
-      align: 'center',
-      render: (_, record) => (
-        <span className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-          <Clock className="h-3.5 w-3.5" />
-          {record.year}-{String(record.month).padStart(2, '0')}
-        </span>
-      ),
-    },
-    {
-      title: '绩效得分',
-      dataIndex: 'score',
-      key: 'score',
-      align: 'right',
-      render: (score: number) => score?.toFixed?.(2) ?? '-',
-    },
-    {
-      title: '绩效金额',
-      dataIndex: 'performance_amount',
-      key: 'performance_amount',
-      align: 'right',
-      render: (value: number) => (value !== undefined && value !== null ? value.toFixed(2) : '-'),
-    },
+    ...visibleSummaryColumns.map((col) => ({
+      title: col.title,
+      key: col.key,
+      width: col.width,
+      fixed: col.fixed,
+      align: col.key === 'index' || col.key === 'name' || col.key.includes('Dept') || col.key === 'post' ? 'left' as const : 'right' as const,
+      render: (_: unknown, record: ScoreResultItem, index: number) => formatCellValue(getResultValue(record, col.key, index)),
+    })),
     {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
+      width: 100,
       align: 'center',
       render: (status: string) => {
         const meta = getStatusMeta(status);
@@ -411,32 +444,9 @@ export const CalculationResultView: React.FC = () => {
       },
     },
     {
-      title: '结果确认',
-      key: 'confirm',
-      align: 'center',
-      render: (_, record) => {
-        const rowTasks = tasksByProjectId[String(record.salesman_id)] || [];
-        const confirmed = isResultConfirmed(rowTasks);
-        const hasTaskPermission = rowTasks.length > 0;
-        const disabled = !canConfirmResult || !hasTaskPermission || confirmed;
-
-        return (
-          <Button
-            size="small"
-            type={confirmed ? 'default' : 'primary'}
-            icon={confirmed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-            disabled={disabled}
-            loading={confirmingRowKey === String(record.salesman_id)}
-            onClick={() => void handleConfirmResult(record)}
-          >
-            {confirmed ? '已确认' : hasTaskPermission && canConfirmResult ? '确认结果' : '无权限'}
-          </Button>
-        );
-      },
-    },
-    {
       title: '操作',
       key: 'action',
+      width: 160,
       align: 'center',
       render: (_, record) => (
         <div className="flex items-center justify-center gap-2">
@@ -468,12 +478,6 @@ export const CalculationResultView: React.FC = () => {
         {visibleProjectIds.size > 0 && (
           <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">
             当前结果页已按推送任务过滤，你只能查看和确认分配给自己的结果。
-          </div>
-        )}
-
-        {visibleProjectIds.size === 0 && !resultExecutionGuard.allowed && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-            当前没有结果确认任务：{resultExecutionGuard.reason || '你仍然可以查看权限范围内的数据并进行结果核验。'}
           </div>
         )}
 
@@ -565,11 +569,48 @@ export const CalculationResultView: React.FC = () => {
         </div>
 
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="text-sm font-medium text-gray-700">
+              汇总表字段展示，序号和姓名固定，其余字段横向滚动。
+            </div>
+            <Dropdown
+              trigger={['click']}
+              dropdownRender={() => (
+                <div className="max-h-[360px] w-64 overflow-auto rounded-xl border border-gray-200 bg-white p-3 shadow-xl">
+                  <div className="mb-2 text-xs font-bold text-gray-500">显示字段</div>
+                  <Checkbox.Group
+                    value={SUMMARY_COLUMNS.filter(col => !hiddenSummaryColumns.includes(col.key)).map(col => col.key)}
+                    onChange={(keys) => {
+                      const nextVisible = new Set(keys as SummaryColumnKey[]);
+                      setHiddenSummaryColumns(
+                        SUMMARY_COLUMNS
+                          .filter(col => !col.fixed && !nextVisible.has(col.key))
+                          .map(col => col.key),
+                      );
+                    }}
+                    className="flex flex-col gap-2"
+                  >
+                    {SUMMARY_COLUMNS.map(col => (
+                      <Checkbox key={col.key} value={col.key} disabled={!!col.fixed}>
+                        {col.title}
+                      </Checkbox>
+                    ))}
+                  </Checkbox.Group>
+                  <Button size="small" className="mt-3 w-full" onClick={() => setHiddenSummaryColumns([])}>
+                    展开全部字段
+                  </Button>
+                </div>
+              )}
+            >
+              <Button>隐藏 / 展开字段</Button>
+            </Dropdown>
+          </div>
           <Table
             rowKey="id"
             loading={loading}
             columns={columns}
             dataSource={visibleData}
+            scroll={{ x: visibleSummaryColumns.reduce((sum, col) => sum + col.width, 390), y: 620 }}
             pagination={{
               current: pagination.current,
               pageSize: pagination.pageSize,
