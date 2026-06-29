@@ -31,6 +31,7 @@ export interface FunctionalAssessmentRow {
   employeeNo: string;
   oaUserId: string;
   department: string;
+  secondDepartment?: string;
   position: string;
   oaProcessNo: string;
   processStatus: FunctionalProcessStatus;
@@ -51,6 +52,7 @@ export interface FunctionalAssessmentRow {
   latePenaltyAmount: number;
   missedPunchPenaltyAmount: number;
   remark: string;
+  customFields?: Record<string, string>;
 }
 
 export interface FunctionalAssessmentAdjustment {

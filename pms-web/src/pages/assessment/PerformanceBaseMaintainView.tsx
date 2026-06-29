@@ -23,8 +23,6 @@ const defaultQuery: QueryState = {
   keyword: '',
 };
 
-const PERFORMANCE_BASE_VARIABLE_KEY = 'functional_performance_base';
-
 const moneyText = (value: number) =>
   value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -40,6 +38,36 @@ const parseNumberCell = (value: string) => {
   if (!value) return undefined;
   const next = Number(value.replace(/,/g, '').trim());
   return Number.isFinite(next) ? next : undefined;
+};
+
+const InlineEditCell: React.FC<{
+  value: string;
+  children?: React.ReactNode;
+  onSave: (value: string) => void;
+}> = ({ value, children, onSave }) => {
+  const [editing, setEditing] = useState(false);
+  const [nextValue, setNextValue] = useState(value);
+
+  const save = () => {
+    setEditing(false);
+    if (nextValue !== value) onSave(nextValue);
+  };
+
+  if (editing) {
+    return (
+      <Input
+        autoFocus
+        size="small"
+        value={nextValue}
+        onChange={event => setNextValue(event.target.value)}
+        onBlur={save}
+        onPressEnter={save}
+        className="text-center"
+      />
+    );
+  }
+
+  return <div onDoubleClick={() => setEditing(true)}>{children ?? value ?? '-'}</div>;
 };
 
 const normalizeStatus = (value: string): PerformanceBaseStatus => {
@@ -126,6 +154,21 @@ export const PerformanceBaseMaintainView: React.FC = () => {
     );
     message.success(nextStatus === 'ACTIVE' ? '已启用' : '已停用');
   };
+
+  const saveCell = (record: PerformanceBaseRecord, field: keyof PerformanceBaseRecord, value: string) => {
+    const nextValue = field === 'baseAmount' ? Number(value) || 0 : value;
+    persistRecords(records.map(item => (item.id === record.id ? { ...item, [field]: nextValue } : item)));
+  };
+
+  const editable = (
+    record: PerformanceBaseRecord,
+    field: keyof PerformanceBaseRecord,
+    children?: React.ReactNode,
+  ) => (
+    <InlineEditCell value={String(record[field] ?? '')} onSave={value => saveCell(record, field, value)}>
+      {children}
+    </InlineEditCell>
+  );
 
   const handleResetQuery = () => {
     setQuery(defaultQuery);
@@ -234,39 +277,36 @@ export const PerformanceBaseMaintainView: React.FC = () => {
   };
 
   const columns: ColumnsType<PerformanceBaseRecord> = [
-    { title: '考核年月', dataIndex: 'period', width: 100 },
-    { title: '人员', dataIndex: 'employeeName', width: 100, fixed: 'left' },
-    { title: '工号', dataIndex: 'employeeNo', width: 110 },
-    { title: '部门', dataIndex: 'department', width: 120 },
-    { title: '岗位', dataIndex: 'position', width: 120 },
+    { title: '考核年月', dataIndex: 'period', width: 100, align: 'center', render: (_, record) => editable(record, 'period') },
+    { title: '人员', dataIndex: 'employeeName', width: 100, fixed: 'left', align: 'center', render: (_, record) => editable(record, 'employeeName') },
+    { title: '工号', dataIndex: 'employeeNo', width: 110, align: 'center', render: (_, record) => editable(record, 'employeeNo') },
+    { title: '部门', dataIndex: 'department', width: 120, align: 'center', render: (_, record) => editable(record, 'department') },
+    { title: '岗位', dataIndex: 'position', width: 120, align: 'center', render: (_, record) => editable(record, 'position') },
     {
-      title: (
-        <div>
-          <div>绩效基数</div>
-          <code className="text-[11px] font-normal text-indigo-600">变量：{PERFORMANCE_BASE_VARIABLE_KEY}</code>
-        </div>
-      ),
+      title: '绩效基数',
       dataIndex: 'baseAmount',
       width: 120,
-      align: 'right',
-      render: (value: number) => <span className="font-semibold">{moneyText(value)}</span>,
+      align: 'center',
+      render: (value: number, record) => editable(record, 'baseAmount', <span className="font-semibold">{moneyText(value)}</span>),
     },
-    { title: '生效月份', dataIndex: 'effectiveMonth', width: 100 },
+    { title: '生效月份', dataIndex: 'effectiveMonth', width: 100, align: 'center' },
     {
       title: '状态',
       dataIndex: 'status',
       width: 90,
+      align: 'center',
       render: (value: PerformanceBaseStatus) =>
         value === 'ACTIVE' ? <Tag color="green">启用</Tag> : <Tag color="default">停用</Tag>,
     },
-    { title: '维护人', dataIndex: 'maintainer', width: 110 },
-    { title: '维护时间', dataIndex: 'maintainedAt', width: 160 },
-    { title: '备注', dataIndex: 'remark', width: 180, ellipsis: true },
+    { title: '维护人', dataIndex: 'maintainer', width: 110, align: 'center' },
+    { title: '维护时间', dataIndex: 'maintainedAt', width: 160, align: 'center' },
+    { title: '备注', dataIndex: 'remark', width: 180, ellipsis: true, align: 'center', render: (_, record) => editable(record, 'remark') },
     {
       title: '操作',
       key: 'action',
       width: 150,
       fixed: 'right',
+      align: 'center',
       render: (_, record) => (
         <Space>
           <Button size="small" icon={<Edit className="h-3.5 w-3.5" />} onClick={() => beginEdit(record)}>

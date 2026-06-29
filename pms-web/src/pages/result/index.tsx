@@ -133,6 +133,17 @@ const formatCellValue = (value: unknown) => {
   return typeof value === 'number' ? value.toFixed(2).replace(/\.00$/, '') : String(value);
 };
 
+const renderSummaryCell = (value: unknown, key: SummaryColumnKey) => {
+  const text = formatCellValue(value);
+  const isAmount = /Salary|salary|Pay|pay|Fund|fund|Tax|tax|Security|security|bonus|subsidy|deduction|performance|Accrual|accrual/.test(key);
+  if (key === 'index') return <span className="text-slate-500">{text}</span>;
+  if (key === 'name') return <span className="font-semibold text-slate-900">{text}</span>;
+  if (isAmount && text !== '-') {
+    return <span className="inline-flex min-w-16 justify-center rounded bg-blue-50 px-2 py-1 font-semibold text-blue-700">{text}</span>;
+  }
+  return <span className="text-slate-700">{text}</span>;
+};
+
 const matchScope = (record: ScoreResultItem, scope: ReturnType<typeof getModuleScope>, currentUserId?: number, currentDeptName?: string) => {
   switch (scope.type) {
     case 'PERSON_SELF':
@@ -429,8 +440,8 @@ export const CalculationResultView: React.FC = () => {
       key: col.key,
       width: col.width,
       fixed: col.fixed,
-      align: col.key === 'index' || col.key === 'name' || col.key.includes('Dept') || col.key === 'post' ? 'left' as const : 'right' as const,
-      render: (_: unknown, record: ScoreResultItem, index: number) => formatCellValue(getResultValue(record, col.key, index)),
+      align: 'center' as const,
+      render: (_: unknown, record: ScoreResultItem, index: number) => renderSummaryCell(getResultValue(record, col.key, index), col.key),
     })),
     {
       title: '状态',
@@ -568,10 +579,11 @@ export const CalculationResultView: React.FC = () => {
           </Row>
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div className="text-sm font-medium text-gray-700">
-              汇总表字段展示，序号和姓名固定，其余字段横向滚动。
+        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-3">
+            <div>
+              <div className="text-base font-semibold text-slate-900">结果汇总表</div>
+              <div className="text-xs text-slate-500">按当前筛选条件展示和导出</div>
             </div>
             <Dropdown
               trigger={['click']}
@@ -610,6 +622,9 @@ export const CalculationResultView: React.FC = () => {
             loading={loading}
             columns={columns}
             dataSource={visibleData}
+            bordered
+            size="middle"
+            className="[&_.ant-table-cell]:!align-middle [&_.ant-table-cell]:!border-gray-100 [&_.ant-table-cell]:!py-3 [&_.ant-table-tbody>tr:hover>td]:!bg-blue-50/60 [&_.ant-table-thead>tr>th]:!bg-slate-50 [&_.ant-table-thead>tr>th]:!font-semibold [&_.ant-table-thead>tr>th]:!text-slate-700"
             scroll={{ x: visibleSummaryColumns.reduce((sum, col) => sum + col.width, 390), y: 620 }}
             pagination={{
               current: pagination.current,
@@ -617,6 +632,7 @@ export const CalculationResultView: React.FC = () => {
               total: visibleData.length,
               onChange: (page, pageSize) => void fetchList(page, pageSize),
             }}
+            rowClassName={(_, index) => (index % 2 === 0 ? 'bg-white' : 'bg-slate-50/50')}
           />
         </div>
 

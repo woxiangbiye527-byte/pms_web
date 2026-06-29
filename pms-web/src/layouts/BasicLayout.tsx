@@ -61,7 +61,7 @@ const GROUPS: NavGroup[] = [
     icon: Settings,
     items: [
       { view: 'layer2_config_data', label: '数据配置', icon: Settings },
-      { view: 'layer2_config_score', label: '评分配置', icon: ClipboardCheck },
+      { view: 'layer2_config_score', label: '职能数据配置', icon: ClipboardCheck },
       { view: 'performance_base_maintenance', label: '绩效基础维护', icon: Settings },
     ],
   },

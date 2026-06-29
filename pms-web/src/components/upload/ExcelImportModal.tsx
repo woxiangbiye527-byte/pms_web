@@ -29,6 +29,19 @@ const parseCSV = (text: string): { headers: string[]; rows: Record<string, strin
   return { headers, rows };
 };
 
+const shouldFormatDate = (header: string) => /日期|时间|date|time/i.test(header);
+
+const formatExcelDate = (value: unknown) => {
+  if (value instanceof Date) {
+    return value.toISOString().slice(0, 10);
+  }
+  const serial = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
+  if (!Number.isFinite(serial) || serial < 20000 || serial > 60000) return value === undefined ? '' : String(value);
+  const parsed = XLSX.SSF.parse_date_code(serial);
+  if (!parsed) return String(value);
+  return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+};
+
 export const parseExcelAndSave = (
   file: File,
   onParsed: (data: { headers: string[]; rows: Record<string, string>[] }) => void,
@@ -66,7 +79,7 @@ export const parseExcelAndSave = (
         const rows = json.map(row => {
           const record: Record<string, string> = {};
           headers.forEach(header => {
-            record[header] = row[header] === undefined ? '' : String(row[header]);
+            record[header] = shouldFormatDate(header) ? formatExcelDate(row[header]) : row[header] === undefined ? '' : String(row[header]);
           });
           return record;
         });
